@@ -1,0 +1,3340 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kişisel Meteoroloji İstasyonu</title>
+
+  <!-- Mobile PWA & Fullscreen App Metadata -->
+  <meta name="theme-color" id="meta-theme-color" content="#0284c7" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Hava İstasyonu" />
+  <meta name="application-name" content="Hava İstasyonu" />
+
+  <!-- Custom SVG App Icon -->
+  <link
+    id="app-favicon"
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230ea5e9'/%3E%3Cstop offset='100%25' stop-color='%230369a1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ccircle cx='330' cy='175' r='68' fill='%23fbbf24'/%3E%3Cpath d='M156 320h198c36 0 66-28 66-63 0-33-25-60-58-63-11-44-51-76-99-76-54 0-98 41-102 94-29 6-51 31-51 61 0 26 21 47 46 47z' fill='%23ffffff' fill-opacity='0.96'/%3E%3Cpath d='M120 385c28-18 56-18 84 0s56 18 84 0 56-18 84 0' stroke='%23bae6fd' stroke-width='22' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"
+  />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --bg-from: #f0f9ff;
+      --bg-via: #f8fafc;
+      --bg-to: #e0f2fe;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      overscroll-behavior-y: contain;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(155deg, var(--bg-from) 0%, var(--bg-via) 50%, var(--bg-to) 100%);
+      background-attachment: fixed;
+      color: #0f172a;
+      min-height: 100vh;
+      min-height: 100dvh;
+      transition: background 0.6s ease;
+      padding-top: env(safe-area-inset-top);
+    }
+
+    /* Dynamic Light Weather Themes */
+    body.theme-sunny {
+      --bg-from: #fffbeb;
+      --bg-via: #f8fafc;
+      --bg-to: #e0f2fe;
+      --accent: #d97706;
+      --accent-soft: rgba(217, 119, 6, 0.12);
+    }
+    body.theme-partly {
+      --bg-from: #f0f9ff;
+      --bg-via: #f8fafc;
+      --bg-to: #e2e8f0;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+    }
+    body.theme-rainy {
+      --bg-from: #e2e8f0;
+      --bg-via: #f1f5f9;
+      --bg-to: #cbd5e1;
+      --accent: #0369a1;
+      --accent-soft: rgba(3, 105, 161, 0.14);
+    }
+    body.theme-snowy {
+      --bg-from: #ecfeff;
+      --bg-via: #f8fafc;
+      --bg-to: #cffafe;
+      --accent: #0891b2;
+      --accent-soft: rgba(8, 145, 178, 0.14);
+    }
+    body.theme-night {
+      --bg-from: #e2e8f0;
+      --bg-via: #eef2ff;
+      --bg-to: #dbeafe;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.13);
+    }
+    body.theme-pure {
+      --bg-from: #f8fafc;
+      --bg-via: #ffffff;
+      --bg-to: #f1f5f9;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .accent-bg {
+      background-color: var(--accent);
+    }
+    .accent-text {
+      color: var(--accent);
+    }
+    .accent-soft-bg {
+      background-color: var(--accent-soft);
+    }
+
+    .mobile-bottom-nav {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+      padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+    }
+
+    ::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(148, 163, 184, 0.12);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+
+    .leaflet-container {
+      font-family: 'Inter', sans-serif;
+    }
+
+    @keyframes spinFast {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spinning {
+      animation: spinFast 0.9s linear infinite;
+    }
+  </style>
+</head>
+<body class="theme-partly antialiased selection:bg-sky-200 selection:text-slate-900">
+
+  <!-- Top Loading Bar -->
+  <div id="loading-bar" class="hidden fixed top-0 left-0 right-0 h-1 z-50 overflow-hidden bg-sky-100">
+    <div class="h-full w-1/2 accent-bg animate-pulse rounded-r-full"></div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-50 flex flex-col gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Main Wrapper -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 pt-3 sm:pt-4 pb-24 md:pb-6 space-y-3.5 sm:space-y-4">
+
+    <!-- =================================================================== -->
+    <!-- HEADER & LOCATION BAR                                               -->
+    <!-- =================================================================== -->
+    <header class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand & Theme Pill -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl accent-bg text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+            🌤️
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Kişisel Meteoroloji İstasyonu</h1>
+              <span id="theme-status-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full accent-soft-bg accent-text">
+                Parçalı Bulutlu
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500">ICON-EU (7 km) · ARPEGE (10 km) · ECMWF (15G) · GFS (16G) · Marine (10G)</p>
+          </div>
+        </div>
+
+        <!-- Search & Global Controls -->
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div class="relative flex-1 min-w-[180px] sm:w-64 lg:w-72">
+            <input
+              id="location-search"
+              type="text"
+              autocomplete="off"
+              placeholder="İlçe, şehir veya koy ara..."
+              class="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white/95 pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+            />
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <div id="search-results" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-40 overflow-hidden max-h-64 overflow-y-auto"></div>
+          </div>
+
+          <button
+            id="btn-gps"
+            title="Mevcut GPS konumumu kullan"
+            class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 active:scale-95 text-slate-700 transition flex items-center gap-1 cursor-pointer"
+          >
+            <span>📍</span>
+            <span class="hidden sm:inline">Konumum</span>
+          </button>
+
+          <button
+            id="btn-wind-unit"
+            title="Rüzgar birimini değiştir (km/s / knot)"
+            class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 active:scale-95 text-slate-700 transition cursor-pointer"
+          >
+            km/s
+          </button>
+
+          <button
+            id="btn-theme-mode"
+            title="Dinamik hava teması / Saf açık tema"
+            class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 active:scale-95 text-slate-700 transition cursor-pointer"
+          >
+            🎨 Dinamik
+          </button>
+
+          <button
+            id="btn-refresh"
+            title="Verileri yenile"
+            class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold accent-bg text-white hover:opacity-90 active:scale-95 shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <span id="refresh-icon" class="inline-block">↻</span>
+            <span class="hidden sm:inline">Yenile</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Favorite Locations Strip -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1 shrink-0">Favoriler:</span>
+        <div id="favorites-bar" class="flex items-center gap-1.5"></div>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- DESKTOP / TABLET NAVIGATION TABS                                    -->
+    <!-- =================================================================== -->
+    <nav class="hidden md:flex glass-card rounded-2xl p-1.5 items-center gap-1.5 overflow-x-auto">
+      <button data-tab="overview" class="tab-btn flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition accent-bg text-white shadow-sm cursor-pointer">
+        📊 Özet &amp; Grafikler
+      </button>
+      <button data-tab="compare" class="tab-btn flex-1 min-w-[155px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100 cursor-pointer">
+        ⚖️ Model Karşılaştır (15G)
+      </button>
+      <button data-tab="radar" class="tab-btn flex-1 min-w-[145px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100 cursor-pointer">
+        📡 Canlı Radar &amp; Harita
+      </button>
+      <button data-tab="marine" class="tab-btn flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100 cursor-pointer">
+        🌊 Deniz &amp; Kıyı (10G)
+      </button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: ÖZET & GRAFİKLER                                             -->
+    <!-- =================================================================== -->
+    <section id="tab-overview" class="tab-panel space-y-4">
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Current Conditions Card -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="hero-loc-name" class="text-lg sm:text-xl font-extrabold text-slate-900">Akşemsettin, Eyüpsultan</h2>
+                <button id="btn-hero-fav" title="Favorilere ekle/çıkar" class="text-lg text-slate-300 hover:text-amber-500 transition cursor-pointer">☆</button>
+              </div>
+              <p id="hero-loc-meta" class="text-xs text-slate-500 font-mono">41.0785°K, 28.9182°D · Rakım -- m</p>
+            </div>
+            <span id="hero-updated" class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-1 rounded-lg">--:--</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-4 py-1">
+            <div class="flex items-center gap-3">
+              <span id="hero-icon" class="text-5xl sm:text-6xl leading-none">⛅</span>
+              <div>
+                <div id="hero-temp" class="text-4xl sm:text-5xl font-extrabold font-mono tracking-tight text-slate-900">--°</div>
+                <div id="hero-desc" class="text-xs sm:text-sm font-semibold text-slate-600">Yükleniyor...</div>
+              </div>
+            </div>
+            <div class="text-right space-y-1 text-xs">
+              <div class="text-slate-600">Hissedilen: <strong id="hero-feels" class="font-mono text-slate-900">--°</strong></div>
+              <div class="text-slate-600">Çiy Noktası: <strong id="hero-dew" class="font-mono text-slate-900">--°</strong></div>
+              <div class="text-slate-600">Gün: <strong id="hero-minmax" class="font-mono text-slate-900">--° / --°</strong></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/70 text-xs">
+            <div class="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/60">
+              <div class="text-[10px] text-slate-500 uppercase font-semibold">Rüzgar</div>
+              <div id="hero-wind" class="font-mono font-bold text-slate-800 mt-0.5">--</div>
+              <div id="hero-wind-sub" class="text-[10px] text-slate-500 truncate">--</div>
+            </div>
+            <div class="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/60">
+              <div class="text-[10px] text-slate-500 uppercase font-semibold">Nem / Bulut</div>
+              <div id="hero-hum" class="font-mono font-bold text-slate-800 mt-0.5">--%</div>
+              <div id="hero-cloud" class="text-[10px] text-slate-500">Bulut: --%</div>
+            </div>
+            <div class="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/60">
+              <div class="text-[10px] text-slate-500 uppercase font-semibold">Basınç</div>
+              <div id="hero-pressure" class="font-mono font-bold text-slate-800 mt-0.5">-- hPa</div>
+              <div id="hero-uv" class="text-[10px] text-slate-500">Maks UV: --</div>
+            </div>
+            <div class="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/60">
+              <div class="text-[10px] text-slate-500 uppercase font-semibold">Gündoğumu</div>
+              <div id="hero-sun" class="font-mono font-bold text-slate-800 mt-0.5">--:--</div>
+              <div id="hero-sunset" class="text-[10px] text-slate-500">Batım: --:--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Smart Road/Weather Alerts + High-Res 48h Rain Windows -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <div id="smart-alerts-card" class="glass-card rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900">🚗 Sürüş, Soğuk &amp; Rüzgar Risk Özeti (48 Saat)</h3>
+              <span class="text-[11px] font-mono text-slate-500">ICON-EU 7 km</span>
+            </div>
+            <div id="smart-alerts-list" class="flex flex-wrap gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500">Analiz ediliyor...</span>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 flex-1 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs sm:text-sm font-bold text-slate-900">🌧️ Yakın Ölçekli Yağış Zaman Aralıkları</h3>
+                <p class="text-[11px] text-slate-500">ICON-EU (7 km) verisine göre önümüzdeki 48 saatteki kesintisiz yağış/kar pencereleri</p>
+              </div>
+              <span id="rain-total-48h" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200/80">
+                48s Toplam: -- mm
+              </span>
+            </div>
+            <div id="rain-windows-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 text-slate-500">Hesaplanıyor...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified Interactive Meteogram Card (14D ECMWF & 48H ICON-EU Identical Visual Engine) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Etkileşimli Meteogram</h2>
+            <p id="meteogram-subtitle" class="text-xs text-slate-500">14 günlük tahmin (ECMWF) • Saatlik detay için grafikte bir güne dokun</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70 text-xs font-semibold">
+              <button data-range="14d" class="range-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer">14 Gün (ECMWF)</button>
+              <button data-range="48h" class="range-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">48 Saat (ICON-EU 7km)</button>
+            </div>
+
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70 text-xs font-semibold">
+              <button data-metric="temp" class="metric-btn px-2.5 py-1.5 rounded-lg accent-bg text-white shadow-sm transition cursor-pointer">🌡️ Sıcaklık</button>
+              <button data-metric="rain" class="metric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">💧 Yağış</button>
+              <button data-metric="wind" class="metric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">💨 Rüzgar</button>
+              <button data-metric="snow" class="metric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">❄️ Kar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full overflow-x-auto pb-1">
+          <div id="meteogram-canvas-wrap" class="min-w-[740px] relative">
+            <canvas id="meteogram-canvas" class="w-full h-[290px] cursor-crosshair block"></canvas>
+            <div id="meteogram-tooltip" class="hidden pointer-events-none absolute top-2 z-30 bg-slate-900/95 text-white rounded-xl px-3 py-2 text-[11px] shadow-xl backdrop-blur-sm min-w-[175px] space-y-1"></div>
+          </div>
+        </div>
+
+        <div id="meteogram-legend" class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+          <span>Grafikte gezinerek veya dokunarak değerleri görebilir, 14 Gün modunda güne tıklayarak saatlik akışı açabilirsin.</span>
+          <span class="font-mono">0°C: Donma · 7°C: Yaz Lastiği Eşiği</span>
+        </div>
+      </div>
+
+      <!-- Selected Day Hourly Strip -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="hourly-strip-title" class="text-sm sm:text-base font-bold text-slate-900">Saatlik Akış</h3>
+            <p id="hourly-strip-source" class="text-xs text-slate-500">İlk 4 gün yakın ölçekli ICON-EU (7 km), sonraki günler ECMWF (9 km)</p>
+          </div>
+          <div id="hourly-day-pills" class="flex items-center gap-1 overflow-x-auto max-w-full pb-1"></div>
+        </div>
+
+        <div id="hourly-strip" class="flex items-stretch gap-2 overflow-x-auto pb-2"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: MODEL KARŞILAŞTIR (15G)                                      -->
+    <!-- =================================================================== -->
+    <section id="tab-compare" class="tab-panel hidden space-y-4">
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Çoklu Model Uzlaşma Grafiği (15 Gün)</h2>
+            <p id="consensus-subtitle" class="text-xs text-slate-500">Modeller arası günlük maksimum sıcaklık karşılaştırması · Gölgeli alan modeller arası makası gösterir</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70 text-xs font-semibold">
+            <button data-cmetric="tmax" class="cmetric-btn px-2.5 py-1.5 rounded-lg accent-bg text-white shadow-sm transition cursor-pointer">Maks °C</button>
+            <button data-cmetric="tmin" class="cmetric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">Min °C</button>
+            <button data-cmetric="rain" class="cmetric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">Yağış mm</button>
+            <button data-cmetric="wind" class="cmetric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">Rüzgar</button>
+          </div>
+        </div>
+
+        <div id="consensus-legend" class="flex flex-wrap items-center gap-2 text-xs font-medium"></div>
+
+        <div id="divergence-strip" class="flex flex-wrap gap-2"></div>
+
+        <div class="w-full overflow-x-auto pb-1">
+          <div class="min-w-[740px] relative">
+            <canvas id="consensus-canvas" class="w-full h-[265px] cursor-crosshair block"></canvas>
+            <div id="consensus-tooltip" class="hidden pointer-events-none absolute top-2 z-30 bg-slate-900/95 text-white rounded-xl px-3 py-2 text-[11px] shadow-xl backdrop-blur-sm min-w-[195px] space-y-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Modeller Yan Yana (Windy Compare Tarzı)</h2>
+            <p class="text-xs text-slate-500">Sıcaklık, yağış (mm) ve rüzgar değerlerini aynı zaman diliminde kıyasla</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70 text-xs font-semibold">
+            <button data-cwin="5d" class="cwin-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer">5 Gün (3 Saatlik)</button>
+            <button data-cwin="15d" class="cwin-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">15 Gün (6 Saatlik)</button>
+          </div>
+        </div>
+
+        <div id="compare-strips-container" class="overflow-x-auto pb-2"></div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">✨ Tek Tıkla AI Model Tutarlılığı Özeti</h3>
+            <p class="text-xs text-slate-500">4 modelin verisini Gemini ile Türkçe yorumlat (isteğe bağlı olarak kendi anahtarını da girebilirsin)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-toggle-gemini-key" class="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+              🔑 Gemini Anahtarı
+            </button>
+            <button id="btn-run-gemini" class="min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold accent-bg text-white hover:opacity-90 shadow-sm cursor-pointer">
+              ✨ Modelleri Yorumla
+            </button>
+          </div>
+        </div>
+
+        <div id="gemini-key-panel" class="hidden flex flex-wrap gap-2 items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <input id="input-gemini-key" type="password" placeholder="AIza... Gemini API anahtarını yapıştır" class="flex-1 min-w-[220px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/40" />
+          <button id="btn-save-gemini" class="px-3.5 py-2 rounded-lg accent-bg text-white text-xs font-semibold cursor-pointer">Kaydet</button>
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="text-xs text-sky-600 hover:underline font-medium">Ücretsiz Al →</a>
+        </div>
+
+        <div id="gemini-output" class="hidden rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: CANLI RADAR & HARİTA                                         -->
+    <!-- =================================================================== -->
+    <section id="tab-radar" class="tab-panel hidden space-y-3">
+      <div class="glass-card rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <!-- Left: Source Selector + Play/Pause + Slider + Status Badges -->
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="radar-source-select" class="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500/40">
+              <option value="rainviewer">RainViewer (Ücretsiz · Son 2s)</option>
+              <option value="rainbow">Rainbow.ai (+4s İleri Tahmin)</option>
+              <option value="owm">OpenWeatherMap (Katmanlar)</option>
+            </select>
+
+            <button
+              id="btn-radar-play"
+              class="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold accent-bg text-white hover:opacity-90 shadow-sm transition min-w-[92px] cursor-pointer"
+            >
+              ▶ Oynat
+            </button>
+
+            <input
+              id="radar-slider"
+              type="range"
+              min="0"
+              max="12"
+              value="12"
+              class="w-28 sm:w-44 accent-sky-600 cursor-pointer"
+            />
+
+            <span id="radar-time-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-xs font-semibold text-slate-800 tabular-nums">
+              --:--
+            </span>
+
+            <span id="radar-phase-badge" class="hidden text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-100 text-sky-800">
+              Geçmiş
+            </span>
+
+            <span id="radar-status-badge" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200/70">
+              Hazır
+            </span>
+          </div>
+
+          <!-- Right: Layer Toggles, Opacity, API Settings, Quick Zoom & Favorite -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="basemap-select" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700" title="Altlık harita stili">
+              <option value="osm">Harita: OSM</option>
+              <option value="esri-gray">Harita: Sade Gri</option>
+              <option value="esri-sat">Harita: Uydu</option>
+            </select>
+            <select id="rainbow-layer-select" class="hidden min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700">
+              <option value="precip-global">Küresel Yağış (Önerilen)</option>
+              <option value="precip">Yerel Radar Yağış</option>
+              <option value="clouds">Bulut Örtüsü</option>
+            </select>
+            <select id="owm-layer-select" class="hidden min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700">
+              <option value="precipitation_new">Yağış</option>
+              <option value="clouds_new">Bulut</option>
+              <option value="temp_new">Sıcaklık</option>
+              <option value="wind_new">Rüzgar</option>
+              <option value="pressure_new">Basınç</option>
+            </select>
+            <label class="inline-flex items-center gap-1 min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-medium bg-white border border-slate-200 text-slate-600" title="Radar katmanı saydamlığı">
+              <span>Opaklık</span>
+              <input id="radar-opacity" type="range" min="25" max="100" value="78" class="w-14 accent-sky-600 cursor-pointer" />
+            </label>
+            <button id="btn-radar-settings" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              🔑 API Anahtarları
+            </button>
+            <button id="btn-zoom-z7" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              Marmara (Z7)
+            </button>
+            <button id="btn-zoom-z10" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              İstanbul (Z10)
+            </button>
+            <button id="btn-map-add-fav" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 transition cursor-pointer">
+              ★ Favori Ekle
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Radar API Key Settings Panel -->
+        <div id="radar-api-panel" class="hidden rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-slate-800">İsteğe Bağlı Radar API Anahtarları (Tarayıcında Yerel Saklanır)</span>
+            <span class="text-[11px] text-slate-500">RainViewer için anahtar gerekmez, doğrudan çalışır.</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label class="font-semibold text-slate-700">Rainbow.ai API Key (+4s İleri Yağış Tahmini)</label>
+                <a href="https://developer.rainbow.ai/" target="_blank" rel="noopener" class="text-sky-600 hover:underline font-medium">Ücretsiz Al →</a>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="input-rainbow-key" type="password" placeholder="Rainbow.ai token yapıştır..." class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/40" />
+                <button id="btn-save-rainbow" class="px-3 py-2 rounded-lg accent-bg text-white font-semibold hover:opacity-90 cursor-pointer">Kaydet &amp; Aç</button>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label class="font-semibold text-slate-700">OpenWeatherMap API Key (Yağış / Bulut / Sıcaklık / Rüzgar)</label>
+                <a href="https://openweathermap.org/api" target="_blank" rel="noopener" class="text-sky-600 hover:underline font-medium">Ücretsiz Al →</a>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="input-owm-key" type="password" placeholder="OpenWeatherMap appid yapıştır..." class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/40" />
+                <button id="btn-save-owm" class="px-3 py-2 rounded-lg accent-bg text-white font-semibold hover:opacity-90 cursor-pointer">Kaydet &amp; Aç</button>
+              </div>
+              <p class="text-[10px] text-slate-500">Not: Yeni alınan OpenWeatherMap anahtarlarının aktifleşmesi 15 dk – 2 saat sürebilir. Yağış yoksa katmanı "Bulut" veya "Sıcaklık" seçerek anahtarı hemen test edebilirsin.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- dBZ Color Legend + Tip -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-[11px] text-slate-600">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-slate-700">Yağış Yoğunluğu (dBZ):</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-[#88d4ff] border border-slate-300/60"></span>Hafif</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-[#2b8cbe]"></span>Orta</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-[#084081]"></span>Kuvvetli</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-[#f59e0b]"></span>Sağanak</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-[#dc2626]"></span>Fırtına</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-[#e0f2fe] border border-sky-300"></span>Kar</span>
+          </div>
+          <span class="text-slate-500">Haritada herhangi bir noktaya (kara/deniz) dokunarak anında veri çekebilirsin.</span>
+        </div>
+      </div>
+
+      <!-- Leaflet Map Container -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div id="leaflet-map" class="w-full h-[60vh] min-h-[380px] max-h-[560px] z-10"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: DENİZ & KIYI (10G)                                           -->
+    <!-- =================================================================== -->
+    <section id="tab-marine" class="tab-panel hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">🌊 Deniz Sıcaklığı, Dalga, Soluğan (Swell) &amp; Akıntı</h2>
+          <p class="text-xs text-slate-500">İç kesimlerde veri görünmezse aşağıdaki kıyılardan seçebilir veya Harita sekmesinden denize dokunabilirsin.</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button onclick="selectLocation('Şile Açıkları', 41.2100, 29.6100)" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-semibold hover:bg-sky-100 cursor-pointer">Şile</button>
+          <button onclick="selectLocation('Tekirdağ Kumbağ', 40.8600, 27.4700)" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-semibold hover:bg-sky-100 cursor-pointer">Kumbağ</button>
+          <button onclick="selectLocation('Çeşme Ilıca', 38.3200, 26.3600)" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-semibold hover:bg-sky-100 cursor-pointer">Çeşme</button>
+          <button onclick="selectLocation('Bodrum Açıkları', 36.9900, 27.4200)" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-semibold hover:bg-sky-100 cursor-pointer">Bodrum</button>
+          <button onclick="selectLocation('Kaş Kıyıları', 36.1800, 29.6300)" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-semibold hover:bg-sky-100 cursor-pointer">Kaş</button>
+        </div>
+      </div>
+
+      <div id="marine-empty-notice" class="hidden glass-card rounded-2xl p-6 text-center space-y-2">
+        <div class="text-3xl">🏝️</div>
+        <h3 class="text-sm font-bold text-slate-800">Seçili Konum Kara İçinde Kalıyor</h3>
+        <p class="text-xs text-slate-500 max-w-md mx-auto">Open-Meteo Marine modeli yalnızca deniz ve yakın kıyı koordinatları için dalga, SST ve akıntı üretir. Yukarıdaki kıyı kısayollarından birini seçebilir veya Harita sekmesinde istediğin koya dokunabilirsin.</p>
+      </div>
+
+      <div id="marine-content" class="space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">Deniz Yüzeyi (SST)</div>
+            <div id="marine-sst" class="text-2xl sm:text-3xl font-extrabold font-mono text-sky-700 mt-1">--°C</div>
+            <div id="marine-sst-note" class="text-xs text-slate-500 mt-1">--</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">Toplam Dalga</div>
+            <div id="marine-wave" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 mt-1">-- m</div>
+            <div id="marine-wave-sub" class="text-xs text-slate-500 mt-1">Yön: -- · Periyot: --s</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">Rüzgar Dalgası / Soluğan</div>
+            <div id="marine-swell" class="text-xl sm:text-2xl font-extrabold font-mono text-indigo-700 mt-1">-- / -- m</div>
+            <div id="marine-swell-sub" class="text-xs text-slate-500 mt-1">Soluğan yönü: --</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">Deniz Akıntısı</div>
+            <div id="marine-current" class="text-2xl sm:text-3xl font-extrabold font-mono text-teal-700 mt-1">--</div>
+            <div id="marine-current-sub" class="text-xs text-slate-500 mt-1">Akıntı yönü: --</div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">10 Günlük Dalga Yüksekliği &amp; Deniz Sıcaklığı Grafiği</h3>
+              <p class="text-xs text-slate-500">Mavi sütunlar toplam dalga (m), kesikli mor eğri soluğan (m), turuncu çizgi deniz suyu sıcaklığı (°C)</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-medium">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-sky-400 inline-block"></span>Dalga (m)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded-full bg-violet-500 inline-block"></span>Soluğan (m)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded-full bg-amber-500 inline-block"></span>SST (°C)</span>
+            </div>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <div class="min-w-[720px]">
+              <canvas id="marine-canvas" class="w-full h-[240px] block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Günlük Kıyı Özeti (10 Gün)</h3>
+          <div id="marine-daily-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500 py-2">
+      Veri Kaynakları: Open-Meteo (DWD ICON-EU, Météo-France ARPEGE, ECMWF IFS, NOAA GFS, Marine), RainViewer, Rainbow.ai &amp; OpenWeatherMap · Kişisel kullanım amaçlıdır.
+    </footer>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MOBILE FIXED BOTTOM NAVIGATION BAR (NATIVE APP FEEL)                -->
+  <!-- =================================================================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 mobile-bottom-nav px-2 pt-1.5">
+    <div class="grid grid-cols-4 gap-1 max-w-lg mx-auto">
+      <button data-tab="overview" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold accent-soft-bg accent-text transition cursor-pointer">
+        <span class="text-lg leading-none mb-0.5">📊</span>
+        <span>Özet</span>
+      </button>
+      <button data-tab="compare" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 transition cursor-pointer">
+        <span class="text-lg leading-none mb-0.5">⚖️</span>
+        <span>Modeller</span>
+      </button>
+      <button data-tab="radar" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 transition cursor-pointer">
+        <span class="text-lg leading-none mb-0.5">📡</span>
+        <span>Radar</span>
+      </button>
+      <button data-tab="marine" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 transition cursor-pointer">
+        <span class="text-lg leading-none mb-0.5">🌊</span>
+        <span>Deniz</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 0. PWA MANIFEST & APP ICON GENERATOR (STANDALONE FULLSCREEN ON MOBILE)
+    // =========================================================================
+    function initPwaAssets() {
+      try {
+        const makePngIcon = (size) => {
+          const c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext('2d');
+          const r = size * 0.22;
+
+          // Rounded sky-blue background
+          const grad = ctx.createLinearGradient(0, 0, size, size);
+          grad.addColorStop(0, '#0ea5e9');
+          grad.addColorStop(1, '#0369a1');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.roundRect(0, 0, size, size, r);
+          ctx.fill();
+
+          // Sun
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(size * 0.65, size * 0.34, size * 0.135, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cloud
+          ctx.fillStyle = 'rgba(255,255,255,0.96)';
+          ctx.beginPath();
+          ctx.arc(size * 0.36, size * 0.54, size * 0.13, 0, Math.PI * 2);
+          ctx.arc(size * 0.52, size * 0.48, size * 0.16, 0, Math.PI * 2);
+          ctx.arc(size * 0.67, size * 0.55, size * 0.12, 0, Math.PI * 2);
+          ctx.roundRect(size * 0.26, size * 0.50, size * 0.49, size * 0.17, size * 0.08);
+          ctx.fill();
+
+          // Subtle wave curve underneath
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = size * 0.042;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(size * 0.24, size * 0.77);
+          ctx.quadraticCurveTo(size * 0.37, size * 0.71, size * 0.50, size * 0.77);
+          ctx.quadraticCurveTo(size * 0.63, size * 0.83, size * 0.76, size * 0.77);
+          ctx.stroke();
+
+          return c.toDataURL('image/png');
+        };
+
+        const icon192 = makePngIcon(192);
+        const icon512 = makePngIcon(512);
+
+        const appleIcon = document.getElementById('apple-touch-icon');
+        if (appleIcon) appleIcon.href = icon192;
+
+        const manifestObj = {
+          name: 'Kişisel Meteoroloji İstasyonu',
+          short_name: 'Hava İstasyonu',
+          description: 'ICON-EU, ARPEGE, ECMWF, GFS, Canlı Radar ve Deniz Tahmini',
+          start_url: window.location.href.split('#')[0],
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#f0f9ff',
+          theme_color: '#0284c7',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          ],
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwa-manifest');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+      } catch {
+        // Fallback silently to inline SVG favicon
+      }
+    }
+
+    // =========================================================================
+    // 1. STATE & DEFAULTS
+    // =========================================================================
+    const DEFAULT_FAVORITES = [
+      { id: 'aksemsettin', name: 'Akşemsettin', lat: 41.0785, lon: 28.9182 },
+      { id: 'tekirdag', name: 'Tekirdağ', lat: 40.9780, lon: 27.5117 },
+      { id: 'sile', name: 'Şile', lat: 41.2100, lon: 29.6100 },
+      { id: 'cesme', name: 'Çeşme', lat: 38.3200, lon: 26.3600 },
+      { id: 'bodrum', name: 'Bodrum', lat: 36.9900, lon: 27.4200 },
+      { id: 'kas', name: 'Kaş', lat: 36.1800, lon: 29.6300 },
+    ];
+
+    let radarPlayInterval = null;
+    let searchDebounce = null;
+    let resizeDebounce = null;
+
+    const state = {
+      location: { name: 'Akşemsettin, Eyüpsultan', lat: 41.0785, lon: 28.9182, elevation: null },
+      favorites: [],
+      windUnit: localStorage.getItem('kmi_wind_unit') || 'kmh',
+      themeMode: localStorage.getItem('kmi_theme_mode') || 'dynamic',
+      currentThemeLabel: 'Parçalı Bulutlu',
+      activeTab: 'overview',
+      meteoMetric: 'temp',
+      meteoRange: '14d',
+      selectedDayIndex: 0,
+      compareWindow: '5d',
+      consensusMetric: 'tmax',
+      consensusHoverIdx: -1,
+      consensusCache: null,
+      hiddenModels: {},
+      data: {
+        icon_eu: null,
+        arpege: null,
+        ecmwf: null,
+        gfs: null,
+        marine: null,
+      },
+      rainWindows: [],
+      meteoPoints: [],
+      meteoHoverIdx: -1,
+      map: null,
+      basemap: localStorage.getItem('kmi_basemap') || 'osm',
+      baseLayer: null,
+      baseRefLayer: null,
+      pinMarker: null,
+      favMarkers: [],
+      geminiKey: localStorage.getItem('kmi_gemini_key') || '',
+      radar: {
+        source: 'rainviewer',
+        rainbowLayer: 'precip-global',
+        owmLayer: 'precipitation_new',
+        opacity: 0.78,
+        rainbowKey: localStorage.getItem('kmi_rainbow_key') || '',
+        owmKey: localStorage.getItem('kmi_owm_key') || '',
+        host: '',
+        frames: [],
+        currentIdx: 0,
+        layer: null,
+        isPlaying: false,
+      },
+    };
+
+    // =========================================================================
+    // 2. HELPERS & FORMATTERS
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900/95 text-white border-slate-700',
+        success: 'bg-emerald-700/95 text-white border-emerald-500',
+        warn: 'bg-amber-600/95 text-white border-amber-400',
+        error: 'bg-rose-700/95 text-white border-rose-500',
+      };
+      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-lg backdrop-blur-sm transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function setLoading(isLoading) {
+      document.getElementById('loading-bar').classList.toggle('hidden', !isLoading);
+      document.getElementById('refresh-icon').classList.toggle('spinning', isLoading);
+    }
+
+    function wmoInfo(code, isDay = 1) {
+      const c = Number(code);
+      if (c === 0) return { icon: isDay ? '☀️' : '🌙', desc: isDay ? 'Açık' : 'Açık Gece', theme: isDay ? 'sunny' : 'night' };
+      if (c === 1) return { icon: isDay ? '🌤️' : '🌙', desc: 'Az Bulutlu', theme: isDay ? 'sunny' : 'night' };
+      if (c === 2) return { icon: isDay ? '⛅' : '☁️', desc: 'Parçalı Bulutlu', theme: isDay ? 'partly' : 'night' };
+      if (c === 3) return { icon: '☁️', desc: 'Çok Bulutlu', theme: 'partly' };
+      if (c === 45 || c === 48) return { icon: '🌫️', desc: 'Sisli / Puslu', theme: 'rainy' };
+      if (c >= 51 && c <= 55) return { icon: '🌦️', desc: 'Çiseleme', theme: 'rainy' };
+      if (c === 56 || c === 57) return { icon: '🌨️', desc: 'Dondurucu Çiseleme', theme: 'snowy' };
+      if (c >= 61 && c <= 65) return { icon: '🌧️', desc: c === 65 ? 'Kuvvetli Yağmur' : 'Yağmurlu', theme: 'rainy' };
+      if (c === 66 || c === 67) return { icon: '🧊', desc: 'Dondurucu Yağmur', theme: 'snowy' };
+      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return { icon: '❄️', desc: 'Kar Yağışlı', theme: 'snowy' };
+      if (c >= 80 && c <= 82) return { icon: '🌧️', desc: c === 82 ? 'Şiddetli Sağanak' : 'Sağanak Yağış', theme: 'rainy' };
+      if (c >= 95) return { icon: '⛈️', desc: 'Gök Gürültülü Fırtına', theme: 'rainy' };
+      return { icon: '⛅', desc: 'Değişken', theme: 'partly' };
+    }
+
+    function windDirNameTr(deg) {
+      if (deg === null || deg === undefined || isNaN(deg)) return '--';
+      const dirs = ['Yıldız (K)', 'Poyraz (KD)', 'Gündoğusu (D)', 'Keşişleme (GD)', 'Kıble (G)', 'Lodos (GB)', 'Batı (B)', 'Karayel (KB)'];
+      const idx = Math.round(((deg % 360) / 45)) % 8;
+      return dirs[idx];
+    }
+
+    function windDirShort(deg) {
+      if (deg === null || deg === undefined || isNaN(deg)) return '--';
+      const dirs = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
+      return dirs[Math.round(((deg % 360) / 45)) % 8];
+    }
+
+    function formatWind(kmh, includeUnit = true) {
+      if (kmh === null || kmh === undefined || isNaN(kmh)) return '--';
+      if (state.windUnit === 'kt') {
+        const kt = Math.round(kmh * 0.539957);
+        return includeUnit ? `${kt} kt` : `${kt}`;
+      }
+      const v = Math.round(kmh);
+      return includeUnit ? `${v} km/s` : `${v}`;
+    }
+
+    function windUnitLabel() {
+      return state.windUnit === 'kt' ? 'kt' : 'km/s';
+    }
+
+    function formatDayShort(dateStr) {
+      const d = new Date(dateStr + 'T12:00:00');
+      const days = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+      return `${days[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDayLong(dateStr) {
+      const d = new Date(dateStr + 'T12:00:00');
+      const days = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+      const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+      return `${d.getDate()} ${months[d.getMonth()]} ${days[d.getDay()]}`;
+    }
+
+    function getLocalHourIndex(times) {
+      if (!Array.isArray(times) || !times.length) return 0;
+      const now = new Date();
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const prefix = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}T${pad2(now.getHours())}:00`;
+      const exact = times.indexOf(prefix);
+      if (exact >= 0) return exact;
+
+      const nowMs = now.getTime();
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < times.length; i++) {
+        const diff = Math.abs(new Date(times[i]).getTime() - nowMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    function applyDynamicTheme(wmo, isDay = 1) {
+      const info = wmoInfo(wmo, isDay);
+      const pill = document.getElementById('theme-status-pill');
+      const metaTheme = document.getElementById('meta-theme-color');
+      const themeClasses = ['theme-sunny', 'theme-partly', 'theme-rainy', 'theme-snowy', 'theme-night', 'theme-pure'];
+      const themeColors = {
+        sunny: '#fffbeb',
+        partly: '#f0f9ff',
+        rainy: '#e2e8f0',
+        snowy: '#ecfeff',
+        night: '#e2e8f0',
+        pure: '#f8fafc',
+      };
+      document.body.classList.remove(...themeClasses);
+
+      let activeKey = 'partly';
+      if (state.themeMode === 'pure') {
+        activeKey = 'pure';
+        state.currentThemeLabel = 'Saf Açık Tema';
+      } else {
+        activeKey = info.theme || 'partly';
+        state.currentThemeLabel = info.desc;
+      }
+
+      document.body.classList.add(`theme-${activeKey}`);
+      if (pill) pill.textContent = state.currentThemeLabel;
+      if (metaTheme) metaTheme.setAttribute('content', themeColors[activeKey] || '#f0f9ff');
+    }
+
+    function setupCanvas(canvas) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(Math.round(rect.width) || canvas.clientWidth || 740, 300);
+      const h = Math.max(Math.round(rect.height) || canvas.clientHeight || 260, 180);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function traceMonotonePath(ctx, pts, moveFirst = true) {
+      if (!pts || !pts.length) return;
+      if (moveFirst) ctx.moveTo(pts[0].x, pts[0].y);
+      else ctx.lineTo(pts[0].x, pts[0].y);
+      if (pts.length === 1) return;
+      if (pts.length === 2) {
+        ctx.lineTo(pts[1].x, pts[1].y);
+        return;
+      }
+
+      const n = pts.length;
+      const dx = new Array(n - 1);
+      const dy = new Array(n - 1);
+      const m = new Array(n - 1);
+      for (let i = 0; i < n - 1; i++) {
+        dx[i] = pts[i + 1].x - pts[i].x;
+        dy[i] = pts[i + 1].y - pts[i].y;
+        m[i] = Math.abs(dx[i]) > 1e-6 ? dy[i] / dx[i] : 0;
+      }
+
+      const tangents = new Array(n);
+      tangents[0] = m[0];
+      tangents[n - 1] = m[n - 2];
+      for (let i = 1; i < n - 1; i++) {
+        tangents[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+      }
+
+      for (let i = 0; i < n - 1; i++) {
+        if (Math.abs(m[i]) < 1e-6) {
+          tangents[i] = 0;
+          tangents[i + 1] = 0;
+        } else {
+          const a = tangents[i] / m[i];
+          const b = tangents[i + 1] / m[i];
+          const h = Math.hypot(a, b);
+          if (h > 3) {
+            const t = 3 / h;
+            tangents[i] = t * a * m[i];
+            tangents[i + 1] = t * b * m[i];
+          }
+        }
+      }
+
+      for (let i = 0; i < n - 1; i++) {
+        const h = dx[i] / 3;
+        ctx.bezierCurveTo(
+          pts[i].x + h,
+          pts[i].y + tangents[i] * h,
+          pts[i + 1].x - h,
+          pts[i + 1].y - tangents[i + 1] * h,
+          pts[i + 1].x,
+          pts[i + 1].y
+        );
+      }
+    }
+
+    function drawSmoothLine(ctx, pts) {
+      if (!pts || pts.length < 2) return;
+      ctx.beginPath();
+      traceMonotonePath(ctx, pts, true);
+    }
+
+    function drawArrow(ctx, x, y, deg, color = '#475569', size = 5) {
+      if (deg === null || deg === undefined || isNaN(deg)) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(((deg + 180) * Math.PI) / 180);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, size);
+      ctx.lineTo(0, -size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -size - 2);
+      ctx.lineTo(-3, -size + 3);
+      ctx.lineTo(3, -size + 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 3. FAVORITES, LOCATION & GPS MANAGEMENT
+    // =========================================================================
+    function loadFavorites() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('kmi_favorites') || 'null');
+        state.favorites = Array.isArray(saved) && saved.length ? saved : [...DEFAULT_FAVORITES];
+      } catch {
+        state.favorites = [...DEFAULT_FAVORITES];
+      }
+      renderFavorites();
+    }
+
+    function saveFavorites() {
+      localStorage.setItem('kmi_favorites', JSON.stringify(state.favorites));
+      renderFavorites();
+      updateHeroFavIcon();
+      updateMapFavMarkers();
+    }
+
+    function isCurrentFavorite() {
+      return state.favorites.some(
+        (f) => Math.abs(f.lat - state.location.lat) < 0.03 && Math.abs(f.lon - state.location.lon) < 0.03
+      );
+    }
+
+    function updateHeroFavIcon() {
+      const btn = document.getElementById('btn-hero-fav');
+      const fav = isCurrentFavorite();
+      btn.textContent = fav ? '★' : '☆';
+      btn.className = fav
+        ? 'text-lg text-amber-500 hover:text-amber-600 transition cursor-pointer'
+        : 'text-lg text-slate-300 hover:text-amber-500 transition cursor-pointer';
+    }
+
+    function toggleCurrentFavorite() {
+      const idx = state.favorites.findIndex(
+        (f) => Math.abs(f.lat - state.location.lat) < 0.03 && Math.abs(f.lon - state.location.lon) < 0.03
+      );
+      if (idx >= 0) {
+        const removed = state.favorites.splice(idx, 1)[0];
+        showToast(`${removed.name} favorilerden çıkarıldı.`);
+      } else {
+        const shortName = state.location.name.split(',')[0].trim();
+        state.favorites.push({
+          id: 'fav_' + Date.now(),
+          name: shortName,
+          lat: Number(state.location.lat.toFixed(4)),
+          lon: Number(state.location.lon.toFixed(4)),
+        });
+        showToast(`${shortName} favorilere eklendi.`, 'success');
+      }
+      saveFavorites();
+    }
+
+    function renderFavorites() {
+      const bar = document.getElementById('favorites-bar');
+      bar.innerHTML = '';
+      state.favorites.forEach((fav) => {
+        const isActive = Math.abs(fav.lat - state.location.lat) < 0.03 && Math.abs(fav.lon - state.location.lon) < 0.03;
+        const btn = document.createElement('button');
+        btn.className = isActive
+          ? 'min-h-[32px] px-3 py-1 rounded-lg text-xs font-bold accent-bg text-white shadow-sm shrink-0 transition cursor-pointer'
+          : 'min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium bg-white/90 border border-slate-200 text-slate-700 hover:bg-slate-50 shrink-0 transition cursor-pointer';
+        btn.textContent = fav.name;
+        btn.onclick = () => selectLocation(fav.name, fav.lat, fav.lon);
+        bar.appendChild(btn);
+      });
+    }
+
+    function selectLocation(name, lat, lon) {
+      state.location = { name, lat: Number(lat), lon: Number(lon), elevation: null };
+      state.selectedDayIndex = 0;
+      document.getElementById('search-results').classList.add('hidden');
+      document.getElementById('location-search').value = '';
+      renderFavorites();
+      updateHeroFavIcon();
+      if (state.map && state.pinMarker) {
+        state.pinMarker.setLatLng([state.location.lat, state.location.lon]);
+        state.map.panTo([state.location.lat, state.location.lon]);
+      }
+      fetchAllData();
+    }
+    window.selectLocation = selectLocation;
+
+    function detectGpsLocation() {
+      if (!navigator.geolocation) {
+        showToast('Tarayıcın konum özelliğini desteklemiyor.', 'warn');
+        return;
+      }
+      showToast('📍 Konumun alınıyor...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(4));
+          const lon = Number(pos.coords.longitude.toFixed(4));
+          let label = `Mevcut Konum (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
+          try {
+            const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=tr`);
+            if (r.ok) {
+              const j = await r.json();
+              const a = j.address || {};
+              const part1 = a.suburb || a.neighbourhood || a.town || a.city_district || a.village;
+              const part2 = a.province || a.city || a.state;
+              const combined = [part1, part2].filter(Boolean).join(', ');
+              if (combined) label = combined;
+            }
+          } catch {
+            // Keep coordinate fallback
+          }
+          selectLocation(label, lat, lon);
+          showToast(`📍 ${label} yüklendi.`, 'success');
+        },
+        (err) => {
+          const msg = err.code === 1
+            ? 'Konum izni verilmedi. Tarayıcı ayarından izin verebilirsin.'
+            : 'Konum alınamadı. HTTPS bağlantısı ve GPS açık olmalıdır.';
+          showToast(msg, 'warn');
+        },
+        { enableHighAccuracy: false, timeout: 9000, maximumAge: 180000 }
+      );
+    }
+
+    // =========================================================================
+    // 4. DATA FETCHING (OPEN-METEO FREE ENDPOINTS)
+    // =========================================================================
+    async function fetchJsonSafe(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function fetchAllData() {
+      setLoading(true);
+      const { lat, lon } = state.location;
+      const baseHourly = 'temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation,rain,snowfall,precipitation_probability,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day';
+      const coreHourly = 'temperature_2m,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day';
+      const compareHourly = 'temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day';
+      const baseDaily = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,uv_index_max';
+      const coreDaily = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset';
+
+      const urls = {
+        icon_eu: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&models=icon_eu&hourly=${baseHourly}&daily=${baseDaily}&timezone=auto&forecast_days=5`,
+        arpege: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&models=meteofrance_arpege_europe&hourly=${compareHourly}&daily=${coreDaily}&timezone=auto&forecast_days=4`,
+        ecmwf: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&models=ecmwf_ifs&hourly=${coreHourly}&daily=${coreDaily}&timezone=auto&forecast_days=15`,
+        gfs: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&models=gfs_seamless&hourly=${compareHourly}&daily=${coreDaily}&timezone=auto&forecast_days=16`,
+        marine: `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_direction,wave_period,wind_wave_height,swell_wave_height,swell_wave_direction,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&daily=wave_height_max,wave_direction_dominant,wave_period_max,swell_wave_height_max&timezone=auto&forecast_days=10`,
+      };
+
+      const results = await Promise.allSettled([
+        fetchJsonSafe(urls.icon_eu),
+        fetchJsonSafe(urls.arpege),
+        fetchJsonSafe(urls.ecmwf),
+        fetchJsonSafe(urls.gfs),
+        fetchJsonSafe(urls.marine),
+      ]);
+
+      state.data.icon_eu = results[0].status === 'fulfilled' ? results[0].value : null;
+      state.data.arpege = results[1].status === 'fulfilled' ? results[1].value : null;
+      state.data.ecmwf = results[2].status === 'fulfilled' ? results[2].value : null;
+      state.data.gfs = results[3].status === 'fulfilled' ? results[3].value : null;
+      state.data.marine = results[4].status === 'fulfilled' ? results[4].value : null;
+
+      if (!state.data.ecmwf) {
+        try {
+          state.data.ecmwf = await fetchJsonSafe(
+            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&models=ecmwf_ifs025&hourly=${coreHourly}&daily=${coreDaily}&timezone=auto&forecast_days=15`
+          );
+        } catch {
+          try {
+            state.data.ecmwf = await fetchJsonSafe(
+              `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=${coreHourly}&daily=${coreDaily}&timezone=auto&forecast_days=14`
+            );
+          } catch {
+            state.data.ecmwf = null;
+          }
+        }
+      }
+
+      const primary = state.data.icon_eu || state.data.ecmwf || state.data.gfs;
+      if (primary && primary.elevation !== undefined) {
+        state.location.elevation = Math.round(primary.elevation);
+      }
+
+      if (!primary) {
+        showToast('Hava verisi alınamadı. İnternet bağlantını kontrol edip tekrar dene.', 'error');
+        setLoading(false);
+        return;
+      }
+
+      renderAll();
+      setLoading(false);
+    }
+
+    function renderAll() {
+      renderOverview();
+      renderMeteogram();
+      renderHourlyStrip();
+      if (state.activeTab === 'compare') {
+        renderConsensusChart();
+        renderCompareStrips();
+      }
+      if (state.activeTab === 'marine') {
+        renderMarine();
+      }
+    }
+
+    // =========================================================================
+    // 5. TAB 1: OVERVIEW, SMART ALERTS & 48H RAIN WINDOWS
+    // =========================================================================
+    function renderOverview() {
+      const iconData = state.data.icon_eu || state.data.ecmwf;
+      const ecmwfData = state.data.ecmwf || state.data.icon_eu;
+      if (!iconData || !iconData.hourly) return;
+
+      const h = iconData.hourly;
+      const d = iconData.daily || ecmwfData?.daily;
+      const idx = getLocalHourIndex(h.time);
+
+      const temp = h.temperature_2m?.[idx];
+      const feels = h.apparent_temperature?.[idx] ?? temp;
+      const dew = h.dew_point_2m?.[idx];
+      const hum = h.relative_humidity_2m?.[idx];
+      const cloud = h.cloud_cover?.[idx];
+      const press = h.surface_pressure?.[idx];
+      const wind = h.wind_speed_10m?.[idx];
+      const gust = h.wind_gusts_10m?.[idx];
+      const wdir = h.wind_direction_10m?.[idx];
+      const wmo = h.weather_code?.[idx] ?? 2;
+      const isDay = h.is_day?.[idx] ?? 1;
+
+      const info = wmoInfo(wmo, isDay);
+      applyDynamicTheme(wmo, isDay);
+
+      document.getElementById('hero-loc-name').textContent = state.location.name;
+      document.getElementById('hero-loc-meta').textContent =
+        `${state.location.lat.toFixed(4)}°K, ${state.location.lon.toFixed(4)}°D · Rakım ${state.location.elevation ?? '--'} m`;
+      document.getElementById('hero-updated').textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      updateHeroFavIcon();
+
+      document.getElementById('hero-icon').textContent = info.icon;
+      document.getElementById('hero-temp').textContent = temp != null ? `${Math.round(temp)}°` : '--°';
+      document.getElementById('hero-desc').textContent = info.desc;
+      document.getElementById('hero-feels').textContent = feels != null ? `${Math.round(feels)}°` : '--°';
+      document.getElementById('hero-dew').textContent = dew != null ? `${Math.round(dew)}°` : '--°';
+
+      const tMax = d?.temperature_2m_max?.[0];
+      const tMin = d?.temperature_2m_min?.[0];
+      document.getElementById('hero-minmax').textContent =
+        tMin != null && tMax != null ? `${Math.round(tMin)}° / ${Math.round(tMax)}°` : '--° / --°';
+
+      document.getElementById('hero-wind').textContent = formatWind(wind);
+      document.getElementById('hero-wind-sub').textContent = `${windDirNameTr(wdir)} · Hamle ${formatWind(gust, false)}`;
+      document.getElementById('hero-hum').textContent = hum != null ? `${Math.round(hum)}%` : '--%';
+      document.getElementById('hero-cloud').textContent = `Bulut: ${cloud != null ? Math.round(cloud) : '--'}%`;
+      document.getElementById('hero-pressure').textContent = press != null ? `${Math.round(press)} hPa` : '-- hPa';
+      const uvMax = d?.uv_index_max?.[0];
+      document.getElementById('hero-uv').textContent = `Maks UV: ${uvMax != null ? uvMax.toFixed(1) : '--'}`;
+
+      const sunrise = d?.sunrise?.[0]?.split('T')[1] || '--:--';
+      const sunset = d?.sunset?.[0]?.split('T')[1] || '--:--';
+      document.getElementById('hero-sun').textContent = sunrise;
+      document.getElementById('hero-sunset').textContent = `Batım: ${sunset}`;
+
+      renderSmartAlerts(h, idx);
+      renderRainWindows(h, idx);
+    }
+
+    function renderSmartAlerts(h, startIdx) {
+      const container = document.getElementById('smart-alerts-list');
+      const alerts = [];
+      let minTemp = 99;
+      let maxGust = 0;
+      let maxHourlyRain = 0;
+      let totalSnow = 0;
+      let blackIceHour = null;
+
+      const endIdx = Math.min(startIdx + 48, h.time.length);
+      for (let i = startIdx; i < endIdx; i++) {
+        const t = h.temperature_2m?.[i];
+        const p = h.precipitation?.[i] || 0;
+        const s = h.snowfall?.[i] || 0;
+        const g = h.wind_gusts_10m?.[i] || 0;
+        const hum = h.relative_humidity_2m?.[i] || 0;
+
+        if (t != null && t < minTemp) minTemp = t;
+        if (g > maxGust) maxGust = g;
+        if (p > maxHourlyRain) maxHourlyRain = p;
+        totalSnow += s;
+
+        if (t != null && t <= 2.2 && (p > 0.1 || hum >= 85) && !blackIceHour) {
+          blackIceHour = h.time[i];
+        }
+      }
+
+      if (totalSnow > 0.1) {
+        alerts.push({ cls: 'bg-cyan-50 text-cyan-900 border-cyan-300', text: `❄️ Kar Beklentisi (${totalSnow.toFixed(1)} cm)` });
+      }
+      if (blackIceHour) {
+        const dt = blackIceHour.split('T');
+        alerts.push({ cls: 'bg-rose-50 text-rose-800 border-rose-300', text: `🧊 Gizli Buzlanma Riski (${formatDayShort(dt[0])} ${dt[1]})` });
+      }
+      if (minTemp < 7 && minTemp < 90) {
+        alerts.push({
+          cls: minTemp <= 2 ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-sky-50 text-sky-900 border-sky-200',
+          text: `🛞 En Düşük ${minTemp.toFixed(1)}°C (7°C Yaz Lastiği Altı)`,
+        });
+      }
+      if (maxHourlyRain >= 3.5) {
+        alerts.push({ cls: 'bg-indigo-50 text-indigo-900 border-indigo-300', text: `🌊 Sağanak / Kızaklama Riski (${maxHourlyRain.toFixed(1)} mm/sa)` });
+      }
+      if (maxGust >= 50) {
+        alerts.push({ cls: 'bg-orange-50 text-orange-900 border-orange-300', text: `💨 Kuvvetli Rüzgar Hamlesi (${formatWind(maxGust)})` });
+      }
+      if (!alerts.length) {
+        alerts.push({ cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', text: '✅ Önümüzdeki 48 saatte belirgin sürüş veya sert hava riski yok' });
+      }
+
+      container.innerHTML = alerts
+        .map((a) => `<span class="px-2.5 py-1.5 rounded-xl border font-semibold ${a.cls}">${a.text}</span>`)
+        .join('');
+    }
+
+    function renderRainWindows(h, startIdx) {
+      const container = document.getElementById('rain-windows-list');
+      const endIdx = Math.min(startIdx + 48, h.time.length);
+      let total48 = 0;
+      const windows = [];
+      let current = null;
+
+      for (let i = startIdx; i < endIdx; i++) {
+        const p = h.precipitation?.[i] || 0;
+        const s = h.snowfall?.[i] || 0;
+        total48 += p;
+
+        if (p >= 0.1 || s >= 0.1) {
+          if (!current) {
+            current = {
+              start: h.time[i],
+              end: h.time[i],
+              lastIdx: i,
+              sum: p,
+              snowSum: s,
+              peak: p,
+              peakTime: h.time[i],
+            };
+          } else {
+            current.end = h.time[i];
+            current.lastIdx = i;
+            current.sum += p;
+            current.snowSum += s;
+            if (p > current.peak) {
+              current.peak = p;
+              current.peakTime = h.time[i];
+            }
+          }
+        } else if (current && i - current.lastIdx > 1) {
+          windows.push(current);
+          current = null;
+        }
+      }
+      if (current) windows.push(current);
+
+      document.getElementById('rain-total-48h').textContent = `48s Toplam: ${total48.toFixed(1)} mm`;
+
+      if (!windows.length) {
+        container.innerHTML = `
+          <div class="sm:col-span-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-emerald-800 font-medium">
+            ☀️ Önümüzdeki 48 saat boyunca ICON-EU (7 km) modelinde belirgin yağış penceresi görünmüyor.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = windows.slice(0, 4).map((w) => {
+        const [sd, st] = w.start.split('T');
+        const [ed, et] = w.end.split('T');
+        const endHourNum = (parseInt(et.slice(0, 2), 10) + 1) % 24;
+        const endHourStr = `${String(endHourNum).padStart(2, '0')}:00`;
+        const isSnow = w.snowSum > 0.1;
+        const label = sd === ed
+          ? `${formatDayShort(sd)} · ${st} – ${endHourStr}`
+          : `${formatDayShort(sd)} ${st} → ${formatDayShort(ed)} ${endHourStr}`;
+        return `
+          <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80 flex flex-col justify-between gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">${isSnow ? '❄️' : '🌧️'} ${label}</span>
+              <span class="font-mono font-bold text-sky-800">${w.sum.toFixed(1)} mm</span>
+            </div>
+            <div class="text-[11px] text-slate-600 flex items-center justify-between">
+              <span>Zirve: <strong class="font-mono">${w.peak.toFixed(1)} mm/sa</strong> (${w.peakTime.split('T')[1]})</span>
+              ${isSnow ? `<span class="text-cyan-700 font-semibold">Kar: ${w.snowSum.toFixed(1)} cm</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. UNIFIED INTERACTIVE METEOGRAM (14D ECMWF & 48H ICON-EU SAME DESIGN)
+    // =========================================================================
+    function buildMeteogramPoints() {
+      const points = [];
+      if (state.meteoRange === '14d') {
+        const src = state.data.ecmwf || state.data.icon_eu;
+        if (!src?.daily?.time) return points;
+        const d = src.daily;
+        const count = Math.min(d.time.length, 14);
+        for (let i = 0; i < count; i++) {
+          points.push({
+            index: i,
+            dayIndex: i,
+            labelTop: formatDayShort(d.time[i]),
+            labelFull: formatDayLong(d.time[i]),
+            dateStr: d.time[i],
+            tempMax: d.temperature_2m_max?.[i] ?? 0,
+            tempMin: d.temperature_2m_min?.[i] ?? 0,
+            rain: d.precipitation_sum?.[i] ?? 0,
+            snow: d.snowfall_sum?.[i] ?? 0,
+            wind: d.wind_speed_10m_max?.[i] ?? 0,
+            gust: d.wind_gusts_10m_max?.[i] ?? (d.wind_speed_10m_max?.[i] ?? 0),
+            windDir: null,
+            wmo: d.weather_code?.[i] ?? 2,
+            isDay: 1,
+          });
+        }
+      } else {
+        const src = state.data.icon_eu || state.data.ecmwf;
+        if (!src?.hourly?.time) return points;
+        const h = src.hourly;
+        const start = getLocalHourIndex(h.time);
+        const step = 2;
+        for (let k = 0; k < 24; k++) {
+          const idx = start + k * step;
+          if (idx >= h.time.length) break;
+          const [dateStr, timeStr] = h.time[idx].split('T');
+          let pSum = 0;
+          let sSum = 0;
+          for (let j = 0; j < step && idx + j < h.time.length; j++) {
+            pSum += h.precipitation?.[idx + j] || 0;
+            sSum += h.snowfall?.[idx + j] || 0;
+          }
+          points.push({
+            index: k,
+            dayIndex: Math.max(0, (state.data.ecmwf?.daily?.time || []).indexOf(dateStr)),
+            labelTop: timeStr === '00:00' || k === 0 ? `${formatDayShort(dateStr).split(' ')[0]} ${timeStr.slice(0, 2)}` : timeStr.slice(0, 2) + ':00',
+            labelFull: `${formatDayShort(dateStr)} · ${timeStr}`,
+            dateStr,
+            tempMax: h.temperature_2m?.[idx] ?? 0,
+            tempMin: h.apparent_temperature?.[idx] ?? (h.temperature_2m?.[idx] ?? 0),
+            rain: pSum,
+            snow: sSum,
+            wind: h.wind_speed_10m?.[idx] ?? 0,
+            gust: h.wind_gusts_10m?.[idx] ?? (h.wind_speed_10m?.[idx] ?? 0),
+            windDir: h.wind_direction_10m?.[idx] ?? null,
+            wmo: h.weather_code?.[idx] ?? 2,
+            isDay: h.is_day?.[idx] ?? 1,
+          });
+        }
+      }
+      return points;
+    }
+
+    function renderMeteogram() {
+      const canvas = document.getElementById('meteogram-canvas');
+      if (!canvas) return;
+      const points = buildMeteogramPoints();
+      state.meteoPoints = points;
+
+      document.getElementById('meteogram-subtitle').textContent =
+        state.meteoRange === '14d'
+          ? '14 günlük tahmin (ECMWF) • Saatlik detay için grafikte bir güne dokun'
+          : 'Önümüzdeki 48 saat yakın ölçekli tahmin (ICON-EU 7 km · 2 saatlik aralıklar)';
+
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      if (!points.length) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Veri yükleniyor...', w / 2, h / 2);
+        return;
+      }
+
+      const pad = { top: 28, right: 24, bottom: 64, left: 42 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+      const n = points.length;
+      const xOf = (i) => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+
+      const colW = plotW / Math.max(n - 1, 1);
+      for (let i = 0; i < n; i++) {
+        const cx = xOf(i);
+        if (state.meteoRange === '14d' && i === state.selectedDayIndex) {
+          ctx.fillStyle = 'rgba(2, 132, 199, 0.10)';
+          ctx.fillRect(cx - colW / 2, pad.top, colW, plotH);
+        } else if (i % 2 === 1) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
+          ctx.fillRect(cx - colW / 2, pad.top, colW, plotH);
+        }
+      }
+
+      let minY = 0;
+      let maxY = 10;
+      if (state.meteoMetric === 'temp') {
+        const vals = points.flatMap((p) => [p.tempMax, p.tempMin]);
+        minY = Math.floor(Math.min(...vals) - 2);
+        maxY = Math.ceil(Math.max(...vals) + 2);
+        if (maxY - minY < 8) {
+          maxY += 3;
+          minY -= 3;
+        }
+      } else if (state.meteoMetric === 'rain') {
+        maxY = Math.max(5, Math.ceil(Math.max(...points.map((p) => p.rain)) * 1.25));
+      } else if (state.meteoMetric === 'snow') {
+        maxY = Math.max(3, Math.ceil(Math.max(...points.map((p) => p.snow)) * 1.3));
+      } else if (state.meteoMetric === 'wind') {
+        const vals = points.map((p) => (state.windUnit === 'kt' ? p.gust * 0.539957 : p.gust));
+        maxY = Math.max(25, Math.ceil(Math.max(...vals) * 1.15));
+      }
+
+      const yOf = (v) => pad.top + plotH - ((v - minY) / (maxY - minY || 1)) * plotH;
+
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      const steps = 4;
+      for (let s = 0; s <= steps; s++) {
+        const val = minY + ((maxY - minY) * s) / steps;
+        const y = yOf(val);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        const suffix = state.meteoMetric === 'temp' ? '°' : '';
+        ctx.fillText(`${Math.round(val)}${suffix}`, pad.left - 8, y + 4);
+      }
+
+      if (state.meteoMetric === 'temp') {
+        if (0 >= minY && 0 <= maxY) {
+          const y0 = yOf(0);
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = 'rgba(14, 165, 233, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y0);
+          ctx.lineTo(w - pad.right, y0);
+          ctx.stroke();
+          ctx.fillStyle = '#0284c7';
+          ctx.textAlign = 'left';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.fillText('0°C Donma', pad.left + 4, y0 - 4);
+          ctx.restore();
+        }
+        if (7 >= minY && 7 <= maxY) {
+          const y7 = yOf(7);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y7);
+          ctx.lineTo(w - pad.right, y7);
+          ctx.stroke();
+          ctx.fillStyle = '#b45309';
+          ctx.textAlign = 'left';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.fillText('7°C Lastik Eşiği', pad.left + 4, y7 - 4);
+          ctx.restore();
+        }
+
+        const maxPts = points.map((p, i) => ({ x: xOf(i), y: yOf(p.tempMax) }));
+        const minPts = points.map((p, i) => ({ x: xOf(i), y: yOf(p.tempMin) }));
+
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+        grad.addColorStop(0, 'rgba(239, 68, 68, 0.22)');
+        grad.addColorStop(0.55, 'rgba(245, 158, 11, 0.12)');
+        grad.addColorStop(1, 'rgba(14, 165, 233, 0.16)');
+
+        ctx.beginPath();
+        traceMonotonePath(ctx, maxPts, true);
+        if (state.meteoRange === '14d') {
+          traceMonotonePath(ctx, [...minPts].reverse(), false);
+        } else {
+          ctx.lineTo(maxPts[maxPts.length - 1].x, pad.top + plotH);
+          ctx.lineTo(maxPts[0].x, pad.top + plotH);
+        }
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.save();
+        if (state.meteoRange === '48h') ctx.setLineDash([4, 4]);
+        drawSmoothLine(ctx, minPts);
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = state.meteoRange === '14d' ? 2.4 : 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        drawSmoothLine(ctx, maxPts);
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        const labelStep = state.meteoRange === '14d' ? 1 : 2;
+        ctx.textAlign = 'center';
+        points.forEach((p, i) => {
+          const x = xOf(i);
+          const yMax = yOf(p.tempMax);
+          const yMin = yOf(p.tempMin);
+
+          if (i % labelStep === 0 || i === state.meteoHoverIdx) {
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, yMax, i === state.meteoHoverIdx ? 5 : 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#be123c';
+            ctx.font = '700 11px "JetBrains Mono", monospace';
+            ctx.fillText(`${Math.round(p.tempMax)}°`, x, yMax - 9);
+
+            if (state.meteoRange === '14d') {
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#0284c7';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(x, yMin, i === state.meteoHoverIdx ? 4.5 : 3, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = '#0369a1';
+              ctx.font = '600 10px "JetBrains Mono", monospace';
+              ctx.fillText(`${Math.round(p.tempMin)}°`, x, yMin + 14);
+            }
+          }
+        });
+      } else if (state.meteoMetric === 'rain' || state.meteoMetric === 'snow') {
+        const isSnow = state.meteoMetric === 'snow';
+        const barW = Math.min(28, Math.max(10, colW * 0.56));
+        ctx.textAlign = 'center';
+        points.forEach((p, i) => {
+          const val = isSnow ? p.snow : p.rain;
+          const x = xOf(i);
+          const y = yOf(val);
+          const bh = pad.top + plotH - y;
+          if (val > 0.05) {
+            const g = ctx.createLinearGradient(0, y, 0, pad.top + plotH);
+            if (isSnow) {
+              g.addColorStop(0, '#06b6d4');
+              g.addColorStop(1, '#cffafe');
+            } else {
+              g.addColorStop(0, '#0284c7');
+              g.addColorStop(1, '#bae6fd');
+            }
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.roundRect(x - barW / 2, y, barW, Math.max(2, bh), [6, 6, 0, 0]);
+            ctx.fill();
+
+            if (val >= 0.2) {
+              ctx.fillStyle = isSnow ? '#0e7490' : '#0369a1';
+              ctx.font = '700 10px "JetBrains Mono", monospace';
+              ctx.fillText(val.toFixed(1), x, y - 6);
+            }
+          }
+        });
+      } else if (state.meteoMetric === 'wind') {
+        const mult = state.windUnit === 'kt' ? 0.539957 : 1;
+        const windPts = points.map((p, i) => ({ x: xOf(i), y: yOf(p.wind * mult) }));
+        const gustPts = points.map((p, i) => ({ x: xOf(i), y: yOf(p.gust * mult) }));
+
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.03)');
+        ctx.beginPath();
+        traceMonotonePath(ctx, windPts, true);
+        ctx.lineTo(windPts[windPts.length - 1].x, pad.top + plotH);
+        ctx.lineTo(windPts[0].x, pad.top + plotH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        drawSmoothLine(ctx, gustPts);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+
+        drawSmoothLine(ctx, windPts);
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        const labelStep = state.meteoRange === '14d' ? 1 : 2;
+        ctx.textAlign = 'center';
+        points.forEach((p, i) => {
+          if (i % labelStep === 0) {
+            ctx.fillStyle = '#047857';
+            ctx.font = '700 10px "JetBrains Mono", monospace';
+            ctx.fillText(Math.round(p.wind * mult), xOf(i), yOf(p.wind * mult) - 8);
+          }
+        });
+      }
+
+      if (state.meteoHoverIdx >= 0 && state.meteoHoverIdx < n) {
+        const hx = xOf(state.meteoHoverIdx);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, pad.top + plotH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const axisStep = state.meteoRange === '14d' ? 1 : 2;
+      ctx.textAlign = 'center';
+      points.forEach((p, i) => {
+        if (i % axisStep !== 0 && i !== n - 1) return;
+        const x = xOf(i);
+        ctx.fillStyle = state.meteoRange === '14d' && i === state.selectedDayIndex ? '#0284c7' : '#475569';
+        ctx.font = state.meteoRange === '14d' && i === state.selectedDayIndex ? '700 11px Inter, sans-serif' : '600 10px Inter, sans-serif';
+        ctx.fillText(p.labelTop, x, pad.top + plotH + 18);
+
+        if (state.meteoMetric === 'wind' && p.windDir != null) {
+          drawArrow(ctx, x, pad.top + plotH + 40, p.windDir, '#047857', 6);
+        } else {
+          ctx.font = '16px sans-serif';
+          ctx.fillText(wmoInfo(p.wmo, p.isDay).icon, x, pad.top + plotH + 44);
+        }
+      });
+    }
+
+    function handleMeteogramPointer(clientX, isClick = false) {
+      const canvas = document.getElementById('meteogram-canvas');
+      const tooltip = document.getElementById('meteogram-tooltip');
+      const pts = state.meteoPoints;
+      if (!pts.length) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      const padLeft = 42;
+      const padRight = 24;
+      const plotW = Math.max(rect.width - padLeft - padRight, 1);
+      const ratio = Math.max(0, Math.min(1, (relX - padLeft) / plotW));
+      const idx = Math.round(ratio * (pts.length - 1));
+      const p = pts[idx];
+      if (!p) return;
+
+      if (isClick && p.dayIndex >= 0) {
+        state.selectedDayIndex = p.dayIndex;
+        renderMeteogram();
+        renderHourlyStrip();
+        return;
+      }
+
+      if (state.meteoHoverIdx !== idx) {
+        state.meteoHoverIdx = idx;
+        renderMeteogram();
+      }
+
+      const info = wmoInfo(p.wmo, p.isDay);
+      const tempRow = state.meteoRange === '14d'
+        ? `<div>🌡️ Sıcaklık: <strong class="font-mono text-rose-300">${Math.round(p.tempMax)}°</strong> / <strong class="font-mono text-sky-300">${Math.round(p.tempMin)}°</strong></div>`
+        : `<div>🌡️ Sıcaklık: <strong class="font-mono text-rose-300">${p.tempMax.toFixed(1)}°</strong> (Hiss: ${p.tempMin.toFixed(1)}°)</div>`;
+
+      tooltip.innerHTML = `
+        <div class="font-bold text-sky-300 border-b border-slate-700 pb-1 flex items-center justify-between gap-2">
+          <span>${p.labelFull}</span>
+          <span>${info.icon}</span>
+        </div>
+        ${tempRow}
+        <div>💧 Yağış: <strong class="font-mono">${p.rain.toFixed(1)} mm</strong>${p.snow > 0.05 ? ` · ❄️ ${p.snow.toFixed(1)} cm` : ''}</div>
+        <div>💨 Rüzgar: <strong class="font-mono">${formatWind(p.wind)}</strong> (Hamle ${formatWind(p.gust, false)})</div>
+        ${p.windDir != null ? `<div class="text-slate-300">🧭 Yön: ${windDirNameTr(p.windDir)}</div>` : ''}
+      `;
+      tooltip.classList.remove('hidden');
+
+      const tipW = tooltip.offsetWidth || 180;
+      let leftPos = relX + 14;
+      if (leftPos + tipW > rect.width - 8) leftPos = relX - tipW - 14;
+      tooltip.style.left = `${Math.max(8, leftPos)}px`;
+    }
+
+    // =========================================================================
+    // 7. HOURLY STRIP
+    // =========================================================================
+    function renderHourlyStrip() {
+      const ecmwf = state.data.ecmwf || state.data.icon_eu;
+      const iconEu = state.data.icon_eu;
+      if (!ecmwf?.daily?.time) return;
+
+      const days = ecmwf.daily.time.slice(0, 14);
+      if (state.selectedDayIndex >= days.length) state.selectedDayIndex = 0;
+      const selDate = days[state.selectedDayIndex];
+
+      const pills = document.getElementById('hourly-day-pills');
+      pills.innerHTML = days.map((dt, idx) => {
+        const active = idx === state.selectedDayIndex;
+        return `<button data-day-idx="${idx}" class="day-pill min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition cursor-pointer ${
+          active ? 'accent-bg text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }">${formatDayShort(dt)}</button>`;
+      }).join('');
+
+      pills.querySelectorAll('.day-pill').forEach((btn) => {
+        btn.onclick = () => {
+          state.selectedDayIndex = Number(btn.dataset.dayIdx);
+          renderMeteogram();
+          renderHourlyStrip();
+        };
+      });
+
+      const iconHasDate = iconEu?.hourly?.time?.some((t) => t.startsWith(selDate));
+      const src = iconHasDate ? iconEu : ecmwf;
+      const srcLabel = iconHasDate ? 'ICON-EU (7 km · Yüksek Çözünürlük)' : 'ECMWF IFS (9 km)';
+
+      document.getElementById('hourly-strip-title').textContent = `Saatlik Akış — ${formatDayLong(selDate)}`;
+      document.getElementById('hourly-strip-source').textContent = `Kaynak: ${srcLabel}`;
+
+      const strip = document.getElementById('hourly-strip');
+      const h = src.hourly;
+      const cards = [];
+
+      for (let i = 0; i < h.time.length; i++) {
+        if (!h.time[i].startsWith(selDate)) continue;
+        const hourStr = h.time[i].split('T')[1];
+        const temp = h.temperature_2m?.[i];
+        const precip = h.precipitation?.[i] || 0;
+        const snow = h.snowfall?.[i] || 0;
+        const wind = h.wind_speed_10m?.[i] || 0;
+        const wdir = h.wind_direction_10m?.[i] ?? 0;
+        const wmo = h.weather_code?.[i] ?? 2;
+        const isDay = h.is_day?.[i] ?? 1;
+        const info = wmoInfo(wmo, isDay);
+
+        const coldBg = temp != null && temp <= 2 ? 'bg-cyan-50/90 border-cyan-200' : precip >= 0.5 ? 'bg-sky-50/90 border-sky-200' : 'bg-white/90 border-slate-200/80';
+
+        cards.push(`
+          <div class="min-w-[74px] rounded-xl border ${coldBg} p-2.5 flex flex-col items-center justify-between gap-1 text-center shrink-0">
+            <span class="text-[11px] font-mono font-semibold text-slate-500">${hourStr}</span>
+            <span class="text-xl leading-none my-0.5">${info.icon}</span>
+            <span class="text-sm font-extrabold font-mono text-slate-900">${temp != null ? Math.round(temp) + '°' : '--'}</span>
+            <span class="text-[10px] font-mono font-semibold ${precip > 0.05 ? 'text-sky-700' : 'text-slate-400'}">
+              ${snow > 0.05 ? `❄️${snow.toFixed(1)}` : precip > 0.05 ? `${precip.toFixed(1)}mm` : '0 mm'}
+            </span>
+            <div class="flex items-center gap-0.5 text-[10px] font-mono text-slate-600">
+              <span style="display:inline-block;transform:rotate(${wdir + 180}deg)">↑</span>
+              <span>${formatWind(wind, false)}</span>
+            </div>
+          </div>
+        `);
+      }
+
+      strip.innerHTML = cards.length
+        ? cards.join('')
+        : '<div class="text-xs text-slate-500 p-3">Bu gün için saatlik veri bulunamadı.</div>';
+    }
+
+    // =========================================================================
+    // 8. TAB 2: MODEL COMPARISON (CONSENSUS CHART + WINDY COMPARE + GEMINI)
+    // =========================================================================
+    function buildReliableDailyMap(modelData) {
+      const byDate = {};
+      if (!modelData?.hourly?.time) return byDate;
+      const h = modelData.hourly;
+
+      for (let i = 0; i < h.time.length; i++) {
+        const dt = h.time[i].slice(0, 10);
+        const t = h.temperature_2m?.[i];
+        const p = h.precipitation?.[i];
+        const w = h.wind_speed_10m?.[i];
+        if (!byDate[dt]) {
+          byDate[dt] = { tCount: 0, pCount: 0, wCount: 0, tmax: -Infinity, tmin: Infinity, rain: 0, wmax: -Infinity };
+        }
+        const b = byDate[dt];
+        if (t !== null && t !== undefined && !isNaN(t)) {
+          b.tCount++;
+          if (t > b.tmax) b.tmax = t;
+          if (t < b.tmin) b.tmin = t;
+        }
+        if (p !== null && p !== undefined && !isNaN(p)) {
+          b.pCount++;
+          b.rain += p;
+        }
+        if (w !== null && w !== undefined && !isNaN(w)) {
+          b.wCount++;
+          if (w > b.wmax) b.wmax = w;
+        }
+      }
+
+      const result = {};
+      const allDates = Object.keys(byDate).sort();
+      allDates.forEach((dt, idx) => {
+        const b = byDate[dt];
+        const minHours = idx === 0 ? 12 : 18;
+        result[dt] = {
+          tmax: b.tCount >= minHours ? b.tmax : null,
+          tmin: b.tCount >= minHours ? b.tmin : null,
+          rain: b.pCount >= minHours ? b.rain : null,
+          wind: b.wCount >= minHours ? b.wmax : null,
+        };
+      });
+      return result;
+    }
+
+    function renderConsensusChart() {
+      const canvas = document.getElementById('consensus-canvas');
+      const divStrip = document.getElementById('divergence-strip');
+      const legendBox = document.getElementById('consensus-legend');
+      const baseModel = state.data.ecmwf || state.data.gfs || state.data.icon_eu;
+      if (!canvas || !baseModel?.daily?.time) return;
+
+      const metric = state.consensusMetric;
+      const mult = metric === 'wind' && state.windUnit === 'kt' ? 0.539957 : 1;
+      const unitTxt = metric === 'rain' ? 'mm' : metric === 'wind' ? windUnitLabel() : '°C';
+      const subtitleMap = {
+        tmax: 'Günlük maksimum sıcaklık (°C) · Gölgeli bant modeller arası makası gösterir',
+        tmin: 'Günlük minimum sıcaklık (°C) · Gece soğuması ve don riski karşılaştırması',
+        rain: 'Günlük toplam yağış (mm) · Yalnızca tam gün verisi olan modeller dahildir',
+        wind: `Günlük maksimum rüzgar (${windUnitLabel()}) · 4 modelin fırtına/lodos uzlaşması`,
+      };
+      document.getElementById('consensus-subtitle').textContent = subtitleMap[metric];
+
+      const models = [
+        { key: 'icon_eu', name: 'ICON-EU', res: '7 km', color: '#f43f5e', data: state.data.icon_eu },
+        { key: 'arpege', name: 'ARPEGE', res: '10 km', color: '#8b5cf6', data: state.data.arpege },
+        { key: 'ecmwf', name: 'ECMWF', res: '9 km', color: '#0284c7', data: state.data.ecmwf },
+        { key: 'gfs', name: 'GFS', res: '22 km', color: '#10b981', data: state.data.gfs },
+      ];
+
+      const baseDailyMap = buildReliableDailyMap(baseModel);
+      const dates = baseModel.daily.time
+        .filter((d) => baseDailyMap[d]?.tmax !== null && baseDailyMap[d]?.tmax !== undefined)
+        .slice(0, 15);
+      if (!dates.length) return;
+
+      const series = models.map((m) => {
+        const dMap = buildReliableDailyMap(m.data);
+        const values = dates.map((d) => {
+          const v = dMap[d]?.[metric];
+          return v !== null && v !== undefined ? v * mult : null;
+        });
+        const tmaxArr = dates.map((d) => dMap[d]?.tmax ?? null);
+        const rainArr = dates.map((d) => dMap[d]?.rain ?? null);
+        const validDays = values.filter((v) => v !== null).length;
+        return { ...m, values, tmaxArr, rainArr, validDays };
+      });
+
+      legendBox.innerHTML = series.map((s) => {
+        const isHidden = !!state.hiddenModels[s.key];
+        const unavailable = s.validDays === 0;
+        const opacityCls = unavailable ? 'opacity-40 cursor-not-allowed' : isHidden ? 'opacity-45 line-through cursor-pointer' : 'cursor-pointer';
+        return `<button data-mkey="${s.key}" ${unavailable ? 'disabled' : ''} class="consensus-leg-btn min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 hover:bg-slate-50 transition ${opacityCls}">
+          <span class="w-3 h-1.5 rounded-full inline-block" style="background:${s.color}"></span>
+          <span class="font-bold text-slate-800">${s.name}</span>
+          <span class="text-[10px] font-mono text-slate-500">${unavailable ? 'Kapsam dışı' : `${s.res} · ${s.validDays}G`}</span>
+        </button>`;
+      }).join('');
+
+      legendBox.querySelectorAll('.consensus-leg-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const k = btn.dataset.mkey;
+          state.hiddenModels[k] = !state.hiddenModels[k];
+          renderConsensusChart();
+        };
+      });
+
+      const activeSeries = series.filter((s) => !state.hiddenModels[s.key] && s.validDays > 0);
+
+      const alerts = [];
+      dates.forEach((d, idx) => {
+        const validTemps = activeSeries.map((s) => s.tmaxArr[idx]).filter((v) => v !== null);
+        const validRains = activeSeries.map((s) => s.rainArr[idx]).filter((v) => v !== null);
+        if (validTemps.length >= 2) {
+          const spread = Math.max(...validTemps) - Math.min(...validTemps);
+          if (spread >= 3.0) {
+            alerts.push(`<span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">⚠️ ${formatDayShort(d)}: Maks sıcaklık farkı ${spread.toFixed(1)}°C</span>`);
+          }
+        }
+        if (validRains.length >= 2) {
+          const maxR = Math.max(...validRains);
+          const minR = Math.min(...validRains);
+          if (maxR >= 4.0 && minR < 0.5) {
+            alerts.push(`<span class="px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 text-[11px] font-semibold">🌧️ ${formatDayShort(d)}: Yağış ayrışması (${minR.toFixed(1)} – ${maxR.toFixed(1)} mm)</span>`);
+          }
+        }
+      });
+
+      divStrip.innerHTML = alerts.length
+        ? alerts.slice(0, 6).join('')
+        : '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">✅ Aktif modeller tam gün verilerinde büyük ölçüde uzlaşıyor.</span>';
+
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const allVals = activeSeries.flatMap((s) => s.values).filter((v) => v !== null);
+      if (!allVals.length) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Görüntülenecek model seçin veya veriler yükleniyor...', w / 2, h / 2);
+        return;
+      }
+
+      let minY = 0;
+      let maxY = 10;
+      if (metric === 'tmax' || metric === 'tmin') {
+        minY = Math.floor(Math.min(...allVals) - 2);
+        maxY = Math.ceil(Math.max(...allVals) + 2);
+        if (maxY - minY < 6) { maxY += 3; minY -= 3; }
+      } else if (metric === 'rain') {
+        minY = 0;
+        maxY = Math.max(5, Math.ceil(Math.max(...allVals) * 1.25));
+      } else {
+        minY = 0;
+        maxY = Math.max(20, Math.ceil(Math.max(...allVals) * 1.2));
+      }
+
+      const pad = { top: 22, right: 28, bottom: 38, left: 46 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+      const n = dates.length;
+      const xOf = (i) => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+      const yOf = (v) => pad.top + plotH - ((v - minY) / (maxY - minY || 1)) * plotH;
+
+      state.consensusCache = { dates, series: activeSeries, pad, plotW, unitTxt, metric };
+
+      const colW = plotW / Math.max(n - 1, 1);
+      for (let i = 0; i < n; i++) {
+        if (i % 2 === 1) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
+          ctx.fillRect(xOf(i) - colW / 2, pad.top, colW, plotH);
+        }
+      }
+
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      for (let s = 0; s <= 4; s++) {
+        const val = minY + ((maxY - minY) * s) / 4;
+        const y = yOf(val);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        const lbl = metric === 'tmax' || metric === 'tmin' ? `${Math.round(val)}°` : `${Math.round(val)}`;
+        ctx.fillText(lbl, pad.left - 8, y + 4);
+      }
+
+      if (metric === 'tmax' || metric === 'tmin') {
+        if (0 >= minY && 0 <= maxY) {
+          const y0 = yOf(0);
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = 'rgba(14, 165, 233, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y0);
+          ctx.lineTo(w - pad.right, y0);
+          ctx.stroke();
+          ctx.fillStyle = '#0284c7';
+          ctx.textAlign = 'left';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.fillText('0°C Donma', pad.left + 4, y0 - 4);
+          ctx.restore();
+        }
+        if (7 >= minY && 7 <= maxY) {
+          const y7 = yOf(7);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y7);
+          ctx.lineTo(w - pad.right, y7);
+          ctx.stroke();
+          ctx.fillStyle = '#b45309';
+          ctx.textAlign = 'left';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.fillText('7°C Lastik Eşiği', pad.left + 4, y7 - 4);
+          ctx.restore();
+        }
+      }
+
+      if (activeSeries.length >= 2) {
+        const upperBand = [];
+        const lowerBand = [];
+        dates.forEach((_, i) => {
+          const vals = activeSeries.map((s) => s.values[i]).filter((v) => v !== null);
+          if (vals.length >= 2) {
+            upperBand.push({ x: xOf(i), y: yOf(Math.max(...vals)) });
+            lowerBand.push({ x: xOf(i), y: yOf(Math.min(...vals)) });
+          }
+        });
+        if (upperBand.length >= 2) {
+          ctx.beginPath();
+          traceMonotonePath(ctx, upperBand, true);
+          traceMonotonePath(ctx, [...lowerBand].reverse(), false);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.13)';
+          ctx.fill();
+        }
+      }
+
+      activeSeries.forEach((m) => {
+        const segments = [];
+        let seg = [];
+        m.values.forEach((v, i) => {
+          if (v !== null) {
+            seg.push({ x: xOf(i), y: yOf(v), idx: i, val: v });
+          } else if (seg.length) {
+            segments.push(seg);
+            seg = [];
+          }
+        });
+        if (seg.length) segments.push(seg);
+
+        segments.forEach((pts) => {
+          if (pts.length >= 2) {
+            drawSmoothLine(ctx, pts);
+            ctx.strokeStyle = m.color;
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+          }
+          pts.forEach((pt) => {
+            const isHover = pt.idx === state.consensusHoverIdx;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = m.color;
+            ctx.lineWidth = isHover ? 2.6 : 2;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, isHover ? 5 : 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        });
+      });
+
+      if (state.consensusHoverIdx >= 0 && state.consensusHoverIdx < n) {
+        const hx = xOf(state.consensusHoverIdx);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, pad.top + plotH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.font = '600 10px Inter, sans-serif';
+      dates.forEach((d, i) => {
+        ctx.fillStyle = i === state.consensusHoverIdx ? '#0284c7' : '#475569';
+        ctx.fillText(formatDayShort(d), xOf(i), pad.top + plotH + 20);
+      });
+    }
+
+    function handleConsensusPointer(clientX) {
+      const canvas = document.getElementById('consensus-canvas');
+      const tooltip = document.getElementById('consensus-tooltip');
+      const cache = state.consensusCache;
+      if (!cache || !cache.dates.length) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, (relX - cache.pad.left) / Math.max(cache.plotW, 1)));
+      const idx = Math.round(ratio * (cache.dates.length - 1));
+      const dt = cache.dates[idx];
+      if (!dt) return;
+
+      if (state.consensusHoverIdx !== idx) {
+        state.consensusHoverIdx = idx;
+        renderConsensusChart();
+      }
+
+      const rows = cache.series.map((s) => {
+        const v = s.values[idx];
+        const formatted = v === null
+          ? '<span class="text-slate-400">Veri yok</span>'
+          : `<strong class="font-mono">${v.toFixed(1)} ${cache.unitTxt}</strong>`;
+        return `<div class="flex items-center justify-between gap-3">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${s.color}"></span>${s.name}</span>
+          ${formatted}
+        </div>`;
+      }).join('');
+
+      const validVals = cache.series.map((s) => s.values[idx]).filter((v) => v !== null);
+      const spreadHtml = validVals.length >= 2
+        ? `<div class="pt-1 mt-1 border-t border-slate-700 flex items-center justify-between text-[10px] text-amber-300">
+            <span>Modeller Arası Makas:</span>
+            <strong class="font-mono">${(Math.max(...validVals) - Math.min(...validVals)).toFixed(1)} ${cache.unitTxt}</strong>
+          </div>`
+        : '';
+
+      tooltip.innerHTML = `
+        <div class="font-bold text-sky-300 border-b border-slate-700 pb-1">${formatDayLong(dt)}</div>
+        ${rows}
+        ${spreadHtml}
+      `;
+      tooltip.classList.remove('hidden');
+
+      const tipW = tooltip.offsetWidth || 200;
+      let leftPos = relX + 14;
+      if (leftPos + tipW > rect.width - 8) leftPos = relX - tipW - 14;
+      tooltip.style.left = `${Math.max(8, leftPos)}px`;
+    }
+
+    function renderCompareStrips() {
+      const container = document.getElementById('compare-strips-container');
+      const ecmwf = state.data.ecmwf || state.data.gfs;
+      if (!ecmwf?.hourly?.time) {
+        container.innerHTML = '<div class="text-xs text-slate-500 p-3">Karşılaştırma verisi yok.</div>';
+        return;
+      }
+
+      const stepHours = state.compareWindow === '5d' ? 3 : 6;
+      const totalDays = state.compareWindow === '5d' ? 5 : 15;
+      let startIdx = getLocalHourIndex(ecmwf.hourly.time);
+      while (startIdx < ecmwf.hourly.time.length) {
+        const hr = parseInt(ecmwf.hourly.time[startIdx].slice(11, 13), 10);
+        if (hr % stepHours === 0) break;
+        startIdx++;
+      }
+
+      const timestamps = [];
+      for (let i = startIdx; i < ecmwf.hourly.time.length && timestamps.length < (totalDays * 24) / stepHours; i += stepHours) {
+        timestamps.push(ecmwf.hourly.time[i]);
+      }
+
+      const models = [
+        { name: 'ICON-EU', sub: '7 km', badge: 'bg-rose-100 text-rose-800', data: state.data.icon_eu },
+        { name: 'ARPEGE', sub: '10 km', badge: 'bg-violet-100 text-violet-800', data: state.data.arpege },
+        { name: 'ECMWF', sub: '9 km', badge: 'bg-sky-100 text-sky-800', data: state.data.ecmwf },
+        { name: 'GFS', sub: '22 km', badge: 'bg-emerald-100 text-emerald-800', data: state.data.gfs },
+      ].filter((m) => m.data?.hourly?.time);
+
+      const maps = models.map((m) => {
+        const lookup = {};
+        m.data.hourly.time.forEach((t, i) => { lookup[t] = i; });
+        return { ...m, lookup };
+      });
+
+      const tempColor = (t) => {
+        if (t === null || t === undefined) return 'bg-slate-50 text-slate-400';
+        if (t <= 0) return 'bg-cyan-100 text-cyan-950';
+        if (t <= 4) return 'bg-sky-100 text-sky-900';
+        if (t <= 10) return 'bg-emerald-50 text-emerald-900';
+        if (t <= 18) return 'bg-amber-50 text-amber-900';
+        if (t <= 26) return 'bg-orange-100 text-orange-950';
+        return 'bg-rose-100 text-rose-950';
+      };
+
+      const wUnit = windUnitLabel();
+      let html = '<table class="border-collapse text-[11px] min-w-max">';
+      html += '<thead><tr><th class="sticky left-0 z-20 bg-white px-2.5 py-2 text-left border-b border-r border-slate-200 font-bold text-slate-700 min-w-[112px]">Model / Veri</th>';
+      let lastDate = '';
+      timestamps.forEach((ts) => {
+        const [dt, tm] = ts.split('T');
+        const showDay = dt !== lastDate;
+        lastDate = dt;
+        html += `<th class="px-1.5 py-1.5 border-b border-slate-200 text-center font-mono ${showDay ? 'border-l border-slate-300' : ''}">
+          <div class="text-[10px] font-bold text-sky-700 h-3.5">${showDay ? formatDayShort(dt) : ''}</div>
+          <div class="text-slate-500">${tm.slice(0, 2)}:00</div>
+        </th>`;
+      });
+      html += '</tr></thead><tbody>';
+
+      maps.forEach((m) => {
+        const h = m.data.hourly;
+
+        html += `<tr class="border-b border-slate-100">
+          <td class="sticky left-0 z-10 bg-white px-2.5 py-1.5 border-r border-slate-200 whitespace-nowrap">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="inline-block px-1.5 py-0.5 rounded font-bold text-[10px] ${m.badge}">${m.name}</span>
+              <span class="text-[10px] text-slate-400 font-mono">°C</span>
+            </div>
+          </td>`;
+        timestamps.forEach((ts) => {
+          const idx = m.lookup[ts];
+          const t = idx !== undefined ? h.temperature_2m?.[idx] : null;
+          if (t === null || t === undefined) {
+            html += '<td class="px-1.5 py-1 text-center text-slate-300 bg-slate-50/70">—</td>';
+          } else {
+            const hr = parseInt(ts.slice(11, 13), 10);
+            const isDay = h.is_day?.[idx] ?? (hr >= 7 && hr < 18 ? 1 : 0);
+            const ic = wmoInfo(h.weather_code?.[idx] ?? 2, isDay).icon;
+            html += `<td class="px-1.5 py-1 text-center font-mono font-bold ${tempColor(t)}">
+              <div class="text-xs leading-none">${ic}</div>
+              <div>${Math.round(t)}°</div>
+            </td>`;
+          }
+        });
+        html += '</tr>';
+
+        html += `<tr class="border-b border-slate-100">
+          <td class="sticky left-0 z-10 bg-white px-2.5 py-1 border-r border-slate-200 whitespace-nowrap">
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span>${m.sub}</span>
+              <span class="font-mono text-sky-700 font-semibold">mm</span>
+            </div>
+          </td>`;
+        timestamps.forEach((ts) => {
+          const idx = m.lookup[ts];
+          if (idx === undefined) {
+            html += '<td class="px-1 py-0.5 text-center text-slate-300 bg-slate-50/70">—</td>';
+          } else {
+            let pSum = 0;
+            let sSum = 0;
+            let validCount = 0;
+            for (let j = 0; j < stepHours && idx + j < h.time.length; j++) {
+              const pv = h.precipitation?.[idx + j];
+              const sv = h.snowfall?.[idx + j];
+              if (pv !== null && pv !== undefined) {
+                pSum += pv;
+                validCount++;
+              }
+              if (sv !== null && sv !== undefined) sSum += sv;
+            }
+            if (validCount === 0) {
+              html += '<td class="px-1 py-0.5 text-center text-slate-300 bg-slate-50/70">—</td>';
+            } else if (sSum >= 0.1) {
+              html += `<td class="px-1 py-0.5 text-center font-mono bg-cyan-50 text-cyan-800 font-bold" title="Kar: ${sSum.toFixed(1)} cm">❄️${pSum.toFixed(1)}</td>`;
+            } else {
+              html += `<td class="px-1 py-0.5 text-center font-mono ${pSum >= 0.3 ? 'bg-sky-50 text-sky-800 font-bold' : 'text-slate-300'}">${pSum >= 0.1 ? pSum.toFixed(1) : '·'}</td>`;
+            }
+          }
+        });
+        html += '</tr>';
+
+        html += `<tr class="border-b-2 border-slate-200">
+          <td class="sticky left-0 z-10 bg-white px-2.5 py-1 border-r border-slate-200 whitespace-nowrap">
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span>Rüzgar</span>
+              <span class="font-mono">${wUnit}</span>
+            </div>
+          </td>`;
+        timestamps.forEach((ts) => {
+          const idx = m.lookup[ts];
+          const ws = idx !== undefined ? h.wind_speed_10m?.[idx] : null;
+          const wd = idx !== undefined ? h.wind_direction_10m?.[idx] : null;
+          if (ws === null || ws === undefined) {
+            html += '<td class="px-1 py-1 text-center text-slate-300 bg-slate-50/70">—</td>';
+          } else {
+            const strong = ws >= 30 ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-600';
+            const arrow = wd !== null && wd !== undefined
+              ? `<span style="display:inline-block;transform:rotate(${wd + 180}deg)">↑</span>`
+              : '';
+            html += `<td class="px-1 py-1 text-center font-mono text-[10px] ${strong}">${arrow}${formatWind(ws, false)}</td>`;
+          }
+        });
+        html += '</tr>';
+      });
+
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    async function runGeminiSummary() {
+      const out = document.getElementById('gemini-output');
+      out.classList.remove('hidden');
+      out.textContent = '✨ 4 modelin verileri analiz ediliyor...';
+
+      const buildShort = (m) => {
+        if (!m?.daily?.time) return 'Veri yok';
+        return m.daily.time.slice(0, 10).map((t, i) =>
+          `${t}: ${Math.round(m.daily.temperature_2m_min?.[i] ?? 0)}/${Math.round(m.daily.temperature_2m_max?.[i] ?? 0)}°C, yağış ${(m.daily.precipitation_sum?.[i] || 0).toFixed(1)}mm, kar ${(m.daily.snowfall_sum?.[i] || 0).toFixed(1)}cm`
+        ).join(' | ');
+      };
+
+      const prompt = `Konum: ${state.location.name}. Aşağıdaki 4 hava durumu modelinin günlük özetlerini incele ve kullanıcıya net, pratik, maddeler halinde kısa bir Türkçe meteoroloji değerlendirmesi yap. Modellerin nerede uzlaştığını, nerede ayrıştığını, soğuk/buzlanma/yağış ve sürüş açısından dikkat edilecek günleri vurgula.
+ICON-EU: ${buildShort(state.data.icon_eu)}
+ARPEGE: ${buildShort(state.data.arpege)}
+ECMWF: ${buildShort(state.data.ecmwf)}
+GFS: ${buildShort(state.data.gfs)}`;
+
+      const apiKey = state.geminiKey.trim() || '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        systemInstruction: {
+          parts: [{ text: 'Sen deneyimli bir meteoroloji ve yol/deniz hava durumu danışmanısın. Kısa, somut, Türkçe yanıt ver.' }],
+        },
+      };
+
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            if (res.status === 429 || res.status >= 500) {
+              await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt)));
+              continue;
+            }
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Boş yanıt alındı');
+          out.textContent = text;
+          return;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      out.textContent = `⚠️ AI özeti alınamadı (${lastErr?.message || 'Bağlantı hatası'}). Kendi ücretsiz Gemini API anahtarını "🔑 Gemini Anahtarı" butonundan ekleyip tekrar deneyebilirsin.`;
+    }
+
+    // =========================================================================
+    // 9. TAB 3: LIVE RADAR & INTERACTIVE LEAFLET MAP
+    // =========================================================================
+    function setBaseMap(style) {
+      if (!state.map) return;
+      if (state.baseLayer) {
+        state.map.removeLayer(state.baseLayer);
+        state.baseLayer = null;
+      }
+      if (state.baseRefLayer) {
+        state.map.removeLayer(state.baseRefLayer);
+        state.baseRefLayer = null;
+      }
+
+      if (style === 'esri-gray') {
+        state.baseLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+          { attribution: 'Tiles &copy; Esri', maxZoom: 16, zIndex: 1 }
+        ).addTo(state.map);
+        state.baseRefLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 16, zIndex: 2 }
+        ).addTo(state.map);
+      } else if (style === 'esri-sat') {
+        state.baseLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { attribution: 'Tiles &copy; Esri', maxZoom: 18, zIndex: 1 }
+        ).addTo(state.map);
+        state.baseRefLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 18, zIndex: 2 }
+        ).addTo(state.map);
+      } else {
+        state.baseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap katkıda bulunanlar',
+          maxZoom: 19,
+          zIndex: 1,
+        }).addTo(state.map);
+      }
+    }
+
+    function initMap() {
+      if (state.map) return;
+      state.map = L.map('leaflet-map', {
+        center: [state.location.lat, state.location.lon],
+        zoom: 8,
+        zoomControl: true,
+      });
+
+      setBaseMap(state.basemap);
+
+      state.pinMarker = L.marker([state.location.lat, state.location.lon]).addTo(state.map);
+
+      state.map.on('click', (e) => {
+        const lat = Number(e.latlng.lat.toFixed(4));
+        const lon = Number(e.latlng.lng.toFixed(4));
+        const label = `Seçili Nokta (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
+        selectLocation(label, lat, lon);
+        showToast(`Konum güncellendi: ${lat}, ${lon}`, 'info');
+      });
+
+      updateMapFavMarkers();
+      loadActiveRadarSource();
+    }
+
+    function updateMapFavMarkers() {
+      if (!state.map) return;
+      state.favMarkers.forEach((m) => state.map.removeLayer(m));
+      state.favMarkers = [];
+      state.favorites.forEach((fav) => {
+        const circle = L.circleMarker([fav.lat, fav.lon], {
+          radius: 5,
+          color: '#0284c7',
+          fillColor: '#ffffff',
+          fillOpacity: 1,
+          weight: 2,
+        })
+          .bindTooltip(fav.name, { direction: 'top' })
+          .on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            selectLocation(fav.name, fav.lat, fav.lon);
+          })
+          .addTo(state.map);
+        state.favMarkers.push(circle);
+      });
+    }
+
+    function stopRadarPlayback() {
+      if (radarPlayInterval) {
+        clearInterval(radarPlayInterval);
+        radarPlayInterval = null;
+      }
+      state.radar.isPlaying = false;
+      const playBtn = document.getElementById('btn-radar-play');
+      if (playBtn) playBtn.textContent = '▶ Oynat';
+    }
+
+    function toggleRadarPlayback() {
+      if (state.radar.isPlaying) {
+        stopRadarPlayback();
+        return;
+      }
+      if (!state.radar.frames.length) return;
+      state.radar.isPlaying = true;
+      document.getElementById('btn-radar-play').textContent = '⏸ Durdur';
+      radarPlayInterval = setInterval(() => {
+        if (state.activeTab !== 'radar' || document.hidden) {
+          stopRadarPlayback();
+          return;
+        }
+        state.radar.currentIdx = (state.radar.currentIdx + 1) % state.radar.frames.length;
+        renderRadarFrame();
+      }, 850);
+    }
+
+    function clearRadarLayer() {
+      if (state.map && state.radar.layer) {
+        state.map.removeLayer(state.radar.layer);
+        state.radar.layer = null;
+      }
+    }
+
+    function attachRadarTileDiagnostics(layer, sourceLabel, errorHint) {
+      let loadedCount = 0;
+      let errorCount = 0;
+      const badge = document.getElementById('radar-status-badge');
+
+      layer.on('tileload', () => {
+        loadedCount++;
+        if (loadedCount === 1) {
+          badge.textContent = `● ${sourceLabel} Aktif`;
+          badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70';
+        }
+      });
+
+      layer.on('tileerror', () => {
+        errorCount++;
+        if (loadedCount === 0 && errorCount >= 2) {
+          badge.textContent = `⚠️ ${errorHint}`;
+          badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200';
+        }
+      });
+    }
+
+    async function loadActiveRadarSource() {
+      stopRadarPlayback();
+      clearRadarLayer();
+      if (!state.map) initMap();
+
+      const badge = document.getElementById('radar-status-badge');
+      const phaseBadge = document.getElementById('radar-phase-badge');
+      const slider = document.getElementById('radar-slider');
+      const playBtn = document.getElementById('btn-radar-play');
+      const owmSelect = document.getElementById('owm-layer-select');
+      const rainbowSelect = document.getElementById('rainbow-layer-select');
+
+      owmSelect.classList.toggle('hidden', state.radar.source !== 'owm');
+      rainbowSelect.classList.toggle('hidden', state.radar.source !== 'rainbow');
+      phaseBadge.classList.add('hidden');
+      slider.disabled = false;
+      playBtn.disabled = false;
+      badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200/70';
+
+      if (state.radar.source === 'rainviewer') {
+        badge.textContent = 'RainViewer yükleniyor...';
+        try {
+          const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          state.radar.host = data.host || 'https://tilecache.rainviewer.com';
+          const past = data.radar?.past || [];
+          state.radar.frames = past.map((f) => ({
+            time: f.time,
+            url: `${state.radar.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,
+            phase: 'Geçmiş',
+            maxNativeZoom: 7,
+            sourceLabel: `RainViewer Canlı (${past.length} kare)`,
+            errorHint: 'RainViewer karoları yüklenemedi',
+          }));
+          if (!state.radar.frames.length) throw new Error('Kare yok');
+          slider.max = state.radar.frames.length - 1;
+          state.radar.currentIdx = state.radar.frames.length - 1;
+          slider.value = state.radar.currentIdx;
+          renderRadarFrame();
+        } catch {
+          badge.textContent = 'RainViewer bağlantısı kurulamadı';
+          badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200';
+        }
+      } else if (state.radar.source === 'rainbow') {
+        const key = state.radar.rainbowKey.trim();
+        if (!key) {
+          document.getElementById('radar-api-panel').classList.remove('hidden');
+          badge.textContent = 'Rainbow.ai için API anahtarı girin';
+          badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
+          return;
+        }
+
+        const rLayer = state.radar.rainbowLayer || 'precip-global';
+        badge.textContent = 'Rainbow.ai karoları hazırlanıyor...';
+
+        let snap = null;
+        try {
+          const res = await fetch(`https://api.rainbow.ai/tiles/v1/snapshot?layer=${encodeURIComponent(rLayer)}&token=${encodeURIComponent(key)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.snapshot) snap = Number(data.snapshot);
+          }
+        } catch {
+          snap = null;
+        }
+
+        if (!snap) {
+          snap = Math.floor((Date.now() / 1000 - 1200) / 600) * 600;
+        }
+
+        const colorParam = rLayer === 'clouds' ? '' : 'color=0&';
+        const layerLabel = rLayer === 'clouds' ? 'Bulut' : rLayer === 'precip-global' ? 'Küresel Yağış' : 'Yerel Radar';
+        const frames = [];
+
+        for (let i = 6; i >= 1; i--) {
+          const s = snap - i * 600;
+          frames.push({
+            time: s,
+            url: `https://api.rainbow.ai/tiles/v1/${rLayer}/${s}/0/{z}/{x}/{y}?${colorParam}token=${encodeURIComponent(key)}`,
+            phase: 'Geçmiş',
+            maxNativeZoom: 12,
+            sourceLabel: `Rainbow.ai · ${layerLabel}`,
+            errorHint: 'Rainbow.ai karo hatası (anahtar/plan veya kapsam kontrol et)',
+          });
+        }
+
+        frames.push({
+          time: snap,
+          url: `https://api.rainbow.ai/tiles/v1/${rLayer}/${snap}/0/{z}/{x}/{y}?${colorParam}token=${encodeURIComponent(key)}`,
+          phase: 'Şimdi',
+          maxNativeZoom: 12,
+          sourceLabel: `Rainbow.ai · ${layerLabel}`,
+          errorHint: 'Rainbow.ai karo hatası (anahtar/plan veya kapsam kontrol et)',
+        });
+
+        for (let i = 1; i <= 12; i++) {
+          const ft = i * 1200;
+          frames.push({
+            time: snap + ft,
+            url: `https://api.rainbow.ai/tiles/v1/${rLayer}/${snap}/${ft}/{z}/{x}/{y}?${colorParam}token=${encodeURIComponent(key)}`,
+            phase: `+${i * 20} dk Tahmin`,
+            maxNativeZoom: 12,
+            sourceLabel: `Rainbow.ai · ${layerLabel}`,
+            errorHint: 'Rainbow.ai karo hatası (anahtar/plan veya kapsam kontrol et)',
+          });
+        }
+
+        state.radar.frames = frames;
+        slider.max = frames.length - 1;
+        state.radar.currentIdx = 6;
+        slider.value = 6;
+        renderRadarFrame();
+      } else if (state.radar.source === 'owm') {
+        const key = state.radar.owmKey.trim();
+        if (!key) {
+          document.getElementById('radar-api-panel').classList.remove('hidden');
+          badge.textContent = 'OpenWeatherMap için API anahtarı girin';
+          badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
+          return;
+        }
+        slider.disabled = true;
+        playBtn.disabled = true;
+        state.radar.frames = [];
+        const layerName = state.radar.owmLayer;
+        const layerNamesTr = {
+          precipitation_new: 'Yağış',
+          clouds_new: 'Bulut',
+          temp_new: 'Sıcaklık',
+          wind_new: 'Rüzgar',
+          pressure_new: 'Basınç',
+        };
+        badge.textContent = `OWM (${layerNamesTr[layerName] || layerName}) yükleniyor...`;
+        state.radar.layer = L.tileLayer(`https://tile.openweathermap.org/map/${layerName}/{z}/{x}/{y}.png?appid=${encodeURIComponent(key)}`, {
+          maxZoom: 18,
+          opacity: state.radar.opacity,
+          zIndex: 450,
+          attribution: 'OpenWeatherMap',
+        }).addTo(state.map);
+
+        attachRadarTileDiagnostics(
+          state.radar.layer,
+          `OWM ${layerNamesTr[layerName] || ''}`,
+          'OWM 401/Hata (Yeni anahtarın aktifleşmesi 15dk–2s sürebilir)'
+        );
+        document.getElementById('radar-time-badge').textContent = 'Anlık';
+      }
+    }
+
+    function renderRadarFrame() {
+      if (!state.map || !state.radar.frames.length) return;
+      const frame = state.radar.frames[state.radar.currentIdx];
+      if (!frame) return;
+
+      clearRadarLayer();
+
+      state.radar.layer = L.tileLayer(frame.url, {
+        tileSize: 256,
+        maxNativeZoom: frame.maxNativeZoom || 7,
+        maxZoom: 18,
+        opacity: state.radar.opacity,
+        zIndex: 450,
+      }).addTo(state.map);
+
+      attachRadarTileDiagnostics(
+        state.radar.layer,
+        frame.sourceLabel || 'Radar',
+        frame.errorHint || 'Radar karoları yüklenemedi'
+      );
+
+      const dt = new Date(frame.time * 1000);
+      document.getElementById('radar-time-badge').textContent = dt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('radar-slider').value = state.radar.currentIdx;
+
+      const phaseBadge = document.getElementById('radar-phase-badge');
+      phaseBadge.classList.remove('hidden');
+      phaseBadge.textContent = frame.phase;
+      phaseBadge.className = frame.phase.includes('Tahmin')
+        ? 'text-[11px] font-semibold px-2 py-1 rounded-lg bg-amber-100 text-amber-900'
+        : 'text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-100 text-sky-800';
+    }
+
+    // =========================================================================
+    // 10. TAB 4: MARINE & COASTAL (10G)
+    // =========================================================================
+    function renderMarine() {
+      const m = state.data.marine;
+      const emptyBox = document.getElementById('marine-empty-notice');
+      const contentBox = document.getElementById('marine-content');
+
+      const hasWave = m?.hourly?.wave_height?.some((v) => v !== null && v !== undefined);
+      if (!m || !hasWave) {
+        emptyBox.classList.remove('hidden');
+        contentBox.classList.add('hidden');
+        return;
+      }
+
+      emptyBox.classList.add('hidden');
+      contentBox.classList.remove('hidden');
+
+      const h = m.hourly;
+      const d = m.daily;
+      const idx = getLocalHourIndex(h.time);
+
+      const sst = h.sea_surface_temperature?.[idx];
+      const wave = h.wave_height?.[idx];
+      const wDir = h.wave_direction?.[idx];
+      const wPer = h.wave_period?.[idx];
+      const windWave = h.wind_wave_height?.[idx];
+      const swell = h.swell_wave_height?.[idx];
+      const swellDir = h.swell_wave_direction?.[idx];
+      const curVel = h.ocean_current_velocity?.[idx];
+      const curDir = h.ocean_current_direction?.[idx];
+
+      document.getElementById('marine-sst').textContent = sst != null ? `${sst.toFixed(1)}°C` : '--°C';
+      let sstNote = 'Ölçüm yok';
+      if (sst != null) {
+        if (sst < 14) sstNote = 'Çok soğuk (kış suyu)';
+        else if (sst < 19) sstNote = 'Serin su';
+        else if (sst < 23) sstNote = 'Ferah yüzme suyu';
+        else sstNote = 'Ilık / ideal yüzme suyu';
+      }
+      document.getElementById('marine-sst-note').textContent = sstNote;
+
+      document.getElementById('marine-wave').textContent = wave != null ? `${wave.toFixed(2)} m` : '-- m';
+      document.getElementById('marine-wave-sub').textContent = `Yön: ${windDirShort(wDir)} · Periyot: ${wPer != null ? wPer.toFixed(1) : '--'}s`;
+
+      document.getElementById('marine-swell').textContent =
+        `${windWave != null ? windWave.toFixed(2) : '--'} / ${swell != null ? swell.toFixed(2) : '--'} m`;
+      document.getElementById('marine-swell-sub').textContent = `Soluğan yönü: ${windDirNameTr(swellDir)}`;
+
+      document.getElementById('marine-current').textContent = curVel != null ? `${curVel.toFixed(1)} km/s` : '--';
+      document.getElementById('marine-current-sub').textContent = `Akıntı yönü: ${windDirNameTr(curDir)}`;
+
+      const canvas = document.getElementById('marine-canvas');
+      const { ctx, w, h: ch } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, ch);
+
+      const days = d.time.slice(0, 10);
+      const maxWaves = days.map((_, i) => d.wave_height_max?.[i] ?? 0);
+      const maxSwells = days.map((_, i) => d.swell_wave_height_max?.[i] ?? 0);
+      const dailySst = days.map((dt) => {
+        const vals = [];
+        h.time.forEach((t, i) => {
+          if (t.startsWith(dt) && h.sea_surface_temperature?.[i] != null) vals.push(h.sea_surface_temperature[i]);
+        });
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      });
+
+      const pad = { top: 24, right: 44, bottom: 32, left: 42 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = ch - pad.top - pad.bottom;
+      const xOf = (i) => pad.left + (i / Math.max(days.length - 1, 1)) * plotW;
+
+      const waveCeiling = Math.max(1.5, Math.ceil(Math.max(...maxWaves) * 1.25 * 2) / 2);
+      const yWave = (v) => pad.top + plotH - (v / waveCeiling) * plotH;
+
+      const validSst = dailySst.filter((v) => v != null);
+      const minSst = validSst.length ? Math.floor(Math.min(...validSst) - 2) : 10;
+      const maxSst = validSst.length ? Math.ceil(Math.max(...validSst) + 2) : 25;
+      const ySst = (v) => pad.top + plotH - ((v - minSst) / (maxSst - minSst || 1)) * plotH;
+
+      ctx.font = '11px "JetBrains Mono", monospace';
+      for (let s = 0; s <= 4; s++) {
+        const wv = (waveCeiling * s) / 4;
+        const y = yWave(wv);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0369a1';
+        ctx.fillText(`${wv.toFixed(1)}m`, pad.left - 6, y + 4);
+
+        const sv = minSst + ((maxSst - minSst) * s) / 4;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#d97706';
+        ctx.fillText(`${sv.toFixed(0)}°`, w - pad.right + 6, y + 4);
+      }
+
+      const barW = Math.min(34, plotW / days.length * 0.45);
+      maxWaves.forEach((wv, i) => {
+        const x = xOf(i);
+        const y = yWave(wv);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.beginPath();
+        ctx.roundRect(x - barW / 2, y, barW, Math.max(2, pad.top + plotH - y), [6, 6, 0, 0]);
+        ctx.fill();
+      });
+
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      drawSmoothLine(ctx, maxSwells.map((sv, i) => ({ x: xOf(i), y: yWave(sv) })));
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      const sstPts = dailySst.map((v, i) => (v != null ? { x: xOf(i), y: ySst(v) } : null)).filter(Boolean);
+      if (sstPts.length >= 2) {
+        drawSmoothLine(ctx, sstPts);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        sstPts.forEach((pt) => {
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      ctx.textAlign = 'center';
+      ctx.font = '600 10px Inter, sans-serif';
+      ctx.fillStyle = '#475569';
+      days.forEach((dt, i) => {
+        ctx.fillText(formatDayShort(dt), xOf(i), pad.top + plotH + 18);
+      });
+
+      document.getElementById('marine-daily-grid').innerHTML = days.map((dt, i) => `
+        <div class="rounded-xl border border-slate-200/80 bg-white/90 p-3 space-y-1">
+          <div class="font-bold text-slate-800">${formatDayShort(dt)}</div>
+          <div class="flex justify-between"><span>Maks Dalga:</span><strong class="font-mono text-sky-700">${maxWaves[i].toFixed(2)} m</strong></div>
+          <div class="flex justify-between"><span>Soluğan:</span><strong class="font-mono text-violet-700">${maxSwells[i].toFixed(2)} m</strong></div>
+          <div class="flex justify-between"><span>Periyot:</span><strong class="font-mono">${(d.wave_period_max?.[i] ?? 0).toFixed(1)} s</strong></div>
+          <div class="flex justify-between"><span>Ort. SST:</span><strong class="font-mono text-amber-700">${dailySst[i] != null ? dailySst[i].toFixed(1) + '°C' : '--'}</strong></div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 11. TAB SWITCHING & EVENT LISTENERS
+    // =========================================================================
+    function switchTab(tabName) {
+      if (state.activeTab === 'radar' && tabName !== 'radar') {
+        stopRadarPlayback();
+      }
+      state.activeTab = tabName;
+
+      // Desktop nav buttons
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition accent-bg text-white shadow-sm cursor-pointer'
+          : 'tab-btn flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100 cursor-pointer';
+      });
+
+      // Mobile bottom nav buttons
+      document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold accent-soft-bg accent-text transition cursor-pointer'
+          : 'mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 transition cursor-pointer';
+      });
+
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+
+      if (tabName === 'overview') {
+        setTimeout(() => renderMeteogram(), 30);
+      } else if (tabName === 'compare') {
+        setTimeout(() => {
+          renderConsensusChart();
+          renderCompareStrips();
+        }, 30);
+      } else if (tabName === 'radar') {
+        setTimeout(() => {
+          initMap();
+          state.map.invalidateSize();
+        }, 50);
+      } else if (tabName === 'marine') {
+        setTimeout(() => renderMarine(), 30);
+      }
+    }
+
+    function saveAndActivateRainbow() {
+      const val = document.getElementById('input-rainbow-key').value.trim();
+      state.radar.rainbowKey = val;
+      localStorage.setItem('kmi_rainbow_key', val);
+      if (val) {
+        state.radar.source = 'rainbow';
+        document.getElementById('radar-source-select').value = 'rainbow';
+        document.getElementById('radar-api-panel').classList.add('hidden');
+        showToast('Rainbow.ai anahtarı kaydedildi ve harita güncelleniyor...', 'success');
+        loadActiveRadarSource();
+      } else {
+        showToast('Rainbow.ai anahtarı temizlendi.', 'info');
+      }
+    }
+
+    function saveAndActivateOwm() {
+      const val = document.getElementById('input-owm-key').value.trim();
+      state.radar.owmKey = val;
+      localStorage.setItem('kmi_owm_key', val);
+      if (val) {
+        state.radar.source = 'owm';
+        document.getElementById('radar-source-select').value = 'owm';
+        document.getElementById('radar-api-panel').classList.add('hidden');
+        showToast('OpenWeatherMap anahtarı kaydedildi ve harita güncelleniyor...', 'success');
+        loadActiveRadarSource();
+      } else {
+        showToast('OpenWeatherMap anahtarı temizlendi.', 'info');
+      }
+    }
+
+    function bindEvents() {
+      // Desktop & Mobile Tab buttons
+      document.querySelectorAll('.tab-btn, .mobile-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.dataset.tab);
+          if (window.innerWidth < 768) window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // GPS Location Button
+      document.getElementById('btn-gps').onclick = detectGpsLocation;
+
+      // Location Search
+      const searchInput = document.getElementById('location-search');
+      const searchBox = document.getElementById('search-results');
+      searchInput.addEventListener('input', (e) => {
+        clearTimeout(searchDebounce);
+        const q = e.target.value.trim();
+        if (q.length < 2) {
+          searchBox.classList.add('hidden');
+          return;
+        }
+        searchDebounce = setTimeout(async () => {
+          try {
+            const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=tr&format=json`);
+            const data = await res.json();
+            const list = data.results || [];
+            if (!list.length) {
+              searchBox.innerHTML = '<div class="p-3 text-xs text-slate-500">Sonuç bulunamadı.</div>';
+            } else {
+              searchBox.innerHTML = list.map((item) => `
+                <button class="w-full text-left px-3 py-2.5 hover:bg-sky-50 border-b border-slate-100 last:border-0 text-xs transition cursor-pointer"
+                  data-name="${item.name}${item.admin1 ? ', ' + item.admin1 : ''}"
+                  data-lat="${item.latitude}"
+                  data-lon="${item.longitude}">
+                  <div class="font-semibold text-slate-800">${item.name}</div>
+                  <div class="text-[11px] text-slate-500">${[item.admin1, item.country].filter(Boolean).join(' · ')}</div>
+                </button>
+              `).join('');
+              searchBox.querySelectorAll('button').forEach((b) => {
+                b.onclick = () => selectLocation(b.dataset.name, Number(b.dataset.lat), Number(b.dataset.lon));
+              });
+            }
+            searchBox.classList.remove('hidden');
+          } catch {
+            searchBox.classList.add('hidden');
+          }
+        }, 320);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!searchInput.contains(e.target) && !searchBox.contains(e.target)) {
+          searchBox.classList.add('hidden');
+        }
+        const mCanvas = document.getElementById('meteogram-canvas');
+        if (mCanvas && !mCanvas.contains(e.target)) {
+          document.getElementById('meteogram-tooltip')?.classList.add('hidden');
+        }
+        const cCanvas = document.getElementById('consensus-canvas');
+        if (cCanvas && !cCanvas.contains(e.target)) {
+          document.getElementById('consensus-tooltip')?.classList.add('hidden');
+        }
+      });
+
+      // Wind unit toggle
+      const windBtn = document.getElementById('btn-wind-unit');
+      windBtn.textContent = windUnitLabel();
+      windBtn.onclick = () => {
+        state.windUnit = state.windUnit === 'kmh' ? 'kt' : 'kmh';
+        localStorage.setItem('kmi_wind_unit', state.windUnit);
+        windBtn.textContent = windUnitLabel();
+        renderAll();
+      };
+
+      // Theme mode toggle
+      const themeBtn = document.getElementById('btn-theme-mode');
+      const syncThemeBtn = () => {
+        themeBtn.textContent = state.themeMode === 'dynamic' ? '🎨 Dinamik' : '☀️ Saf Açık';
+      };
+      syncThemeBtn();
+      themeBtn.onclick = () => {
+        state.themeMode = state.themeMode === 'dynamic' ? 'pure' : 'dynamic';
+        localStorage.setItem('kmi_theme_mode', state.themeMode);
+        syncThemeBtn();
+        renderOverview();
+      };
+
+      // Refresh & Hero Favorite
+      document.getElementById('btn-refresh').onclick = () => fetchAllData();
+      document.getElementById('btn-hero-fav').onclick = toggleCurrentFavorite;
+      document.getElementById('btn-map-add-fav').onclick = toggleCurrentFavorite;
+
+      // Meteogram Range Switcher
+      document.querySelectorAll('.range-btn').forEach((btn) => {
+        btn.onclick = () => {
+          state.meteoRange = btn.dataset.range;
+          state.meteoHoverIdx = -1;
+          document.getElementById('meteogram-tooltip').classList.add('hidden');
+          document.querySelectorAll('.range-btn').forEach((b) => {
+            b.className = b.dataset.range === state.meteoRange
+              ? 'range-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer'
+              : 'range-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          });
+          renderMeteogram();
+        };
+      });
+
+      // Meteogram Metric Switcher
+      document.querySelectorAll('.metric-btn').forEach((btn) => {
+        btn.onclick = () => {
+          state.meteoMetric = btn.dataset.metric;
+          document.querySelectorAll('.metric-btn').forEach((b) => {
+            b.className = b.dataset.metric === state.meteoMetric
+              ? 'metric-btn px-2.5 py-1.5 rounded-lg accent-bg text-white shadow-sm transition cursor-pointer'
+              : 'metric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          });
+          renderMeteogram();
+        };
+      });
+
+      // Meteogram Pointer Events
+      const mCanvas = document.getElementById('meteogram-canvas');
+      mCanvas.addEventListener('mousemove', (e) => handleMeteogramPointer(e.clientX, false));
+      mCanvas.addEventListener('click', (e) => handleMeteogramPointer(e.clientX, true));
+      mCanvas.addEventListener('mouseleave', () => {
+        state.meteoHoverIdx = -1;
+        document.getElementById('meteogram-tooltip').classList.add('hidden');
+        renderMeteogram();
+      });
+      mCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) handleMeteogramPointer(e.touches[0].clientX, false);
+      }, { passive: true });
+      mCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches[0]) handleMeteogramPointer(e.touches[0].clientX, false);
+      }, { passive: true });
+
+      // Compare Window Switcher
+      document.querySelectorAll('.cwin-btn').forEach((btn) => {
+        btn.onclick = () => {
+          state.compareWindow = btn.dataset.cwin;
+          document.querySelectorAll('.cwin-btn').forEach((b) => {
+            b.className = b.dataset.cwin === state.compareWindow
+              ? 'cwin-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer'
+              : 'cwin-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          });
+          renderCompareStrips();
+        };
+      });
+
+      // Consensus Chart Metric Switcher & Hover Interactions
+      document.querySelectorAll('.cmetric-btn').forEach((btn) => {
+        btn.onclick = () => {
+          state.consensusMetric = btn.dataset.cmetric;
+          state.consensusHoverIdx = -1;
+          document.getElementById('consensus-tooltip').classList.add('hidden');
+          document.querySelectorAll('.cmetric-btn').forEach((b) => {
+            b.className = b.dataset.cmetric === state.consensusMetric
+              ? 'cmetric-btn px-2.5 py-1.5 rounded-lg accent-bg text-white shadow-sm transition cursor-pointer'
+              : 'cmetric-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          });
+          renderConsensusChart();
+        };
+      });
+
+      const cCanvas = document.getElementById('consensus-canvas');
+      cCanvas.addEventListener('mousemove', (e) => handleConsensusPointer(e.clientX));
+      cCanvas.addEventListener('mouseleave', () => {
+        state.consensusHoverIdx = -1;
+        document.getElementById('consensus-tooltip').classList.add('hidden');
+        renderConsensusChart();
+      });
+      cCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) handleConsensusPointer(e.touches[0].clientX);
+      }, { passive: true });
+      cCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches[0]) handleConsensusPointer(e.touches[0].clientX);
+      }, { passive: true });
+
+      // Gemini AI Summary Controls
+      document.getElementById('input-gemini-key').value = state.geminiKey;
+      document.getElementById('btn-toggle-gemini-key').onclick = () => {
+        document.getElementById('gemini-key-panel').classList.toggle('hidden');
+      };
+      document.getElementById('btn-save-gemini').onclick = () => {
+        state.geminiKey = document.getElementById('input-gemini-key').value.trim();
+        localStorage.setItem('kmi_gemini_key', state.geminiKey);
+        document.getElementById('gemini-key-panel').classList.add('hidden');
+        showToast('Gemini anahtarı kaydedildi.', 'success');
+      };
+      document.getElementById('btn-run-gemini').onclick = runGeminiSummary;
+
+      // Radar Controls
+      document.getElementById('basemap-select').value = state.basemap;
+      document.getElementById('basemap-select').onchange = (e) => {
+        state.basemap = e.target.value;
+        localStorage.setItem('kmi_basemap', state.basemap);
+        setBaseMap(state.basemap);
+      };
+      document.getElementById('input-rainbow-key').value = state.radar.rainbowKey;
+      document.getElementById('input-owm-key').value = state.radar.owmKey;
+
+      document.getElementById('radar-source-select').onchange = (e) => {
+        state.radar.source = e.target.value;
+        loadActiveRadarSource();
+      };
+      document.getElementById('rainbow-layer-select').onchange = (e) => {
+        state.radar.rainbowLayer = e.target.value;
+        if (state.radar.source === 'rainbow') loadActiveRadarSource();
+      };
+      document.getElementById('owm-layer-select').onchange = (e) => {
+        state.radar.owmLayer = e.target.value;
+        if (state.radar.source === 'owm') loadActiveRadarSource();
+      };
+      document.getElementById('radar-opacity').oninput = (e) => {
+        state.radar.opacity = Number(e.target.value) / 100;
+        if (state.radar.layer) state.radar.layer.setOpacity(state.radar.opacity);
+      };
+      document.getElementById('btn-radar-play').onclick = toggleRadarPlayback;
+      document.getElementById('radar-slider').oninput = (e) => {
+        stopRadarPlayback();
+        state.radar.currentIdx = Number(e.target.value);
+        renderRadarFrame();
+      };
+      document.getElementById('btn-radar-settings').onclick = () => {
+        document.getElementById('radar-api-panel').classList.toggle('hidden');
+      };
+      document.getElementById('btn-save-rainbow').onclick = saveAndActivateRainbow;
+      document.getElementById('btn-save-owm').onclick = saveAndActivateOwm;
+      document.getElementById('input-rainbow-key').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveAndActivateRainbow();
+      });
+      document.getElementById('input-owm-key').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveAndActivateOwm();
+      });
+      document.getElementById('btn-zoom-z7').onclick = () => {
+        if (state.map) state.map.setView([40.85, 28.6], 7);
+      };
+      document.getElementById('btn-zoom-z10').onclick = () => {
+        if (state.map) state.map.setView([41.05, 28.98], 10);
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopRadarPlayback();
+      });
+
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeDebounce);
+        resizeDebounce = setTimeout(() => {
+          if (state.activeTab === 'overview') renderMeteogram();
+          else if (state.activeTab === 'compare') renderConsensusChart();
+          else if (state.activeTab === 'marine') renderMarine();
+          else if (state.activeTab === 'radar' && state.map) state.map.invalidateSize();
+        }, 150);
+      });
+    }
+
+    // =========================================================================
+    // 12. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('load', () => {
+      initPwaAssets();
+      loadFavorites();
+      bindEvents();
+      fetchAllData();
+    });
+  </script>
+</body>
+</html>
